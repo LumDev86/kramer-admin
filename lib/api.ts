@@ -186,6 +186,8 @@ export interface SaleItem {
   id: string;
   saleId: string;
   productId: string | null;
+  // si el producto sigue activo en el catálogo (null en líneas manuales o productos borrados)
+  product?: { isActive: boolean } | null;
   name: string;
   unitPrice: string;
   quantity: number;

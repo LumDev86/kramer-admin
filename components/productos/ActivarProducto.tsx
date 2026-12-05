@@ -18,7 +18,8 @@ interface Props {
 
 // Mismo interruptor "Stock" que la lista de Productos (Product.isActive), para activar o
 // desactivar un producto en el catálogo sin ir a buscarlo a Productos: desde una factura (llegó
-// mercadería de algo inactivo) o desde un pedido (faltante descubierto al prepararlo). Se manda el valor explícito (no toggle-active) para que
+// mercadería de algo inactivo), desde un pedido (faltante descubierto al prepararlo) o desde el
+// carrito de Ventas (se vendió el último). Se manda el valor explícito (no toggle-active) para que
 // un doble click no lo deje como estaba.
 export default function ActivarProducto({ productId, title, isActive, compacto = false, onChanged }: Props) {
   const qc = useQueryClient();
@@ -39,6 +40,8 @@ export default function ActivarProducto({ productId, title, isActive, compacto =
         qc.invalidateQueries({ queryKey: ['distribuidor'] }),
         qc.invalidateQueries({ queryKey: ['pedido'] }),
         qc.invalidateQueries({ queryKey: ['products'] }),
+        // el carrito de Ventas también lo muestra
+        qc.invalidateQueries({ queryKey: ['sales', 'open'] }),
       ]);
       setOptimista(null);
       onChanged?.(nuevo);

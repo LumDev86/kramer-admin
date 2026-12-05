@@ -4,6 +4,7 @@ import { RefObject } from 'react';
 import { Minus, Plus, X } from '@phosphor-icons/react';
 import { Sale, SaleItem } from '@/lib/api';
 import { money } from '@/lib/format';
+import ActivarProducto from '@/components/productos/ActivarProducto';
 import { Section } from './types';
 
 interface Props {
@@ -75,6 +76,12 @@ export default function CarritoTable({
                   <p className="text-[15px] font-extrabold leading-snug break-words">{item.name}</p>
                   <p className="mt-0.5 text-xs font-bold text-kr-muted sm:hidden">{money(item.unitPrice)} c/u</p>
                   {!item.productId && <p className="mt-0.5 text-xs font-bold text-kr-muted">Producto manual</p>}
+                  {/* se vendió el último: desactivarlo acá mismo para que no aparezca en la tienda */}
+                  {item.productId && item.product && (
+                    <div className="mt-1">
+                      <ActivarProducto productId={item.productId} title={item.name} isActive={item.product.isActive} />
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2 sm:justify-center">
