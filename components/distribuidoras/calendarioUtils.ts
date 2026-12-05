@@ -23,7 +23,11 @@ export const diaDeLaSemana = (iso: string): number => aUTC(iso).getUTCDay();
 export const diasEntre = (desde: string, hasta: string): number =>
   Math.round((aUTC(hasta).getTime() - aUTC(desde).getTime()) / 86_400_000);
 
+// el día que llega el pedido (nombre histórico: es la fecha de entrega)
 export const fechaDePedido = (p: Pick<PedidoDistribuidor, 'fechaEntrega'>): string => p.fechaEntrega.slice(0, 10);
+
+// el día que se le hizo el pedido a la distribuidora
+export const diaQueSePidio = (p: Pick<PedidoDistribuidor, 'fechaPedido'>): string => p.fechaPedido.slice(0, 10);
 
 // la semana arranca el lunes, como en el almanaque de pared
 export const ORDEN_SEMANA = [1, 2, 3, 4, 5, 6, 0];
@@ -91,6 +95,6 @@ export const nuevoPedidoHref = (distribuidorId: string, fecha?: string) =>
 
 // "3 productos", "1 producto", o la nota si el pedido solo tiene nota
 export const resumenPedido = (p: Pick<PedidoDistribuidor, 'items' | 'nota'>) => {
-  if (p.items.length === 0) return p.nota ?? 'Sin productos';
+  if (p.items.length === 0) return p.nota ?? 'Sin detalle de productos';
   return `${p.items.length} ${p.items.length === 1 ? 'producto' : 'productos'}`;
 };

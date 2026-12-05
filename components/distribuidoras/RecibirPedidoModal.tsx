@@ -74,7 +74,7 @@ export default function RecibirPedidoModal({ pedido, onClose, onRecibido }: Prop
 
   return (
     <Modal
-      title="Marcar como recibido"
+      title="¿Llegó el pedido?"
       subtitle={`${pedido.distribuidor.nombre} · pedido para el ${fechaLargaDia(fecha)}`}
       onClose={onClose}
       footer={
@@ -89,17 +89,22 @@ export default function RecibirPedidoModal({ pedido, onClose, onRecibido }: Prop
             disabled={isLoading || recibirMutation.isPending}
             className={buttonClasses('success', 'md', 'flex-1 sm:flex-none')}
           >
-            {recibirMutation.isPending ? 'Guardando…' : 'Marcar recibido'}
+            {recibirMutation.isPending ? 'Guardando…' : 'Sí, llegó'}
           </button>
         </>
       }
     >
       <div className="flex flex-col gap-2.5">
-        <p className="text-sm font-bold text-kr-muted">¿Con qué factura llegó? Queda vinculada al pedido para comparar lo que pediste con lo que vino.</p>
         {isLoading ? (
           <div className="h-24 animate-pulse rounded-xl bg-kr-sand" />
+        ) : libres.length === 0 ? (
+          // sin facturas para vincular: es solo confirmar
+          <p className="text-base font-bold">
+            Se marca como recibido el pedido a <strong>{pedido.distribuidor.nombre}</strong>. Si después cargás la factura, la podés vincular desde ahí.
+          </p>
         ) : (
           <>
+            <p className="text-sm font-bold text-kr-muted">¿Con qué factura llegó? (opcional) Queda vinculada al pedido para comparar lo que pediste con lo que vino.</p>
             {libres.map((f) =>
               opcion(
                 f.id,
@@ -117,9 +122,7 @@ export default function RecibirPedidoModal({ pedido, onClose, onRecibido }: Prop
               SIN_FACTURA,
               <span className="min-w-0 flex-1">
                 <span className="block font-extrabold">Sin factura</span>
-                <span className="block text-[13px] font-bold text-kr-muted">
-                  {libres.length === 0 ? 'Todavía no cargaste ninguna factura de esta distribuidora.' : 'La cargás después o no vino con factura.'}
-                </span>
+                <span className="block text-[13px] font-bold text-kr-muted">La cargás después o no vino con factura.</span>
               </span>
             )}
           </>

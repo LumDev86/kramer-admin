@@ -544,7 +544,10 @@ export interface PedidoDistribuidor {
   id: string;
   distribuidorId: string;
   distribuidor: { id: string; nombre: string; telefono: string | null };
-  // 'YYYY-MM-DDT00:00:00.000Z': usar solo los primeros 10 caracteres (ver fechaDePedido)
+  // 'YYYY-MM-DDT00:00:00.000Z': usar solo los primeros 10 caracteres (ver fechaDePedido / diaQueSePidio)
+  // el día que se le hizo el pedido a la distribuidora
+  fechaPedido: string;
+  // el día que llega
   fechaEntrega: string;
   estado: PedidoDistribuidorEstado;
   nota: string | null;
@@ -565,7 +568,10 @@ export interface PedidoDistribuidorDetalle extends Omit<PedidoDistribuidor, 'fac
 
 export interface DiaCalendario {
   fecha: string; // YYYY-MM-DD
+  // los que llegan ese día
   pedidos: PedidoDistribuidor[];
+  // los que se hicieron ese día y llegan otro día
+  hechos: PedidoDistribuidor[];
   // entregan siempre ese día de la semana y no tienen un pedido cargado ese día
   habituales: { id: string; nombre: string }[];
 }
@@ -576,7 +582,9 @@ export interface CalendarioEntregas {
   atrasados: PedidoDistribuidor[];
 }
 
+// lo único obligatorio son las fechas: productos y nota son opcionales
 export interface PedidoDistribuidorInput {
+  fechaPedido: string; // YYYY-MM-DD
   fechaEntrega: string; // YYYY-MM-DD
   nota?: string;
   items: { productId: string; cantidad: number }[];

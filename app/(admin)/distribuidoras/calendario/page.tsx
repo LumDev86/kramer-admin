@@ -1,16 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { CaretLeft, CaretRight, Warning } from '@phosphor-icons/react';
-import { distribuidores, pedidosDistribuidor, PedidoDistribuidor } from '@/lib/api';
+import { CaretLeft, CaretRight, Plus, Warning } from '@phosphor-icons/react';
+import { pedidosDistribuidor, PedidoDistribuidor } from '@/lib/api';
 import PageHeader from '@/components/ui/PageHeader';
 import Card, { CardTitle } from '@/components/ui/Card';
-import { inputClasses } from '@/components/ui/Field';
 import { buttonClasses } from '@/components/ui/Button';
 import EntregasDelDia from '@/components/distribuidoras/EntregasDelDia';
 import RecibirPedidoModal from '@/components/distribuidoras/RecibirPedidoModal';
+import CargarPedidoModal from '@/components/distribuidoras/CargarPedidoModal';
 import {
   DIA_CORTO,
   ORDEN_SEMANA,
@@ -20,7 +19,6 @@ import {
   fechaLargaDia,
   hoyISO,
   nombreDelMes,
-  nuevoPedidoHref,
   numeroDeDia,
   sumarDias,
 } from '@/components/distribuidoras/calendarioUtils';
@@ -43,12 +41,28 @@ const armarGrilla = (primero: string) => {
 
 const MAX_EN_CELDA = 3;
 
+type Tipo = 'pedido' | 'recibido' | 'habitual' | 'hecho';
+
+const PUNTO: Record<string, string> = {
+  pedido: 'bg-kr-orange',
+  recibido: 'bg-kr-green-dark',
+  habitual: 'border-[1.5px] border-kr-muted',
+  hecho: 'border-[1.5px] border-kr-blue bg-white',
+} satisfies Record<Tipo, string>;
+
+const ETIQUETA: Record<string, string> = {
+  pedido: 'bg-kr-orange text-white',
+  recibido: 'bg-kr-green-soft text-kr-green-dark',
+  habitual: 'border border-dashed border-kr-muted/60 text-kr-muted',
+  hecho: 'border border-kr-blue/40 bg-white text-kr-blue',
+} satisfies Record<Tipo, string>;
+
 export default function CalendarioDistribuidorasPage() {
-  const router = useRouter();
   const hoy = hoyISO();
   const [mes, setMes] = useState(primeroDelMes(hoy));
   const [seleccionado, setSeleccionado] = useState(hoy);
   const [aRecibir, setARecibir] = useState<PedidoDistribuidor | null>(null);
+  const [cargando, setCargando] = useState(false);
 
   const { inicio, fin, dias } = armarGrilla(mes);
 
@@ -61,7 +75,6 @@ export default function CalendarioDistribuidorasPage() {
     queryKey: ['pedidos-distribuidor', 'calendario', hoy, hoy],
     queryFn: () => pedidosDistribuidor.getCalendario(hoy, hoy),
   });
-  const { data: todas } = useQuery({ queryKey: ['distribuidores'], queryFn: distribuidores.getAll });
 
   const porFecha = new Map((data?.dias ?? []).map((d) => [d.fecha, d]));
   const dia = porFecha.get(seleccionado);
@@ -78,7 +91,7 @@ export default function CalendarioDistribuidorasPage() {
       <PageHeader
         back={{ href: '/distribuidoras', label: 'Distribuidoras' }}
         title="Calendario de entregas"
-        subtitle="Qué distribuidora llega cada día: los pedidos que cargaste y las entregas habituales."
+        subtitle="Qué día le hiciste el pedido a cada distribuidora, qué día llega y las entregas habituales."
       />
 
       {atrasados.length > 0 && (
@@ -126,6 +139,7 @@ export default function CalendarioDistribuidorasPage() {
               const entradas = [
                 ...(d?.pedidos ?? []).map((p) => ({ key: p.id, nombre: p.distribuidor.nombre, tipo: p.estado === 'RECIBIDO' ? 'recibido' : 'pedido' })),
                 ...(f >= hoy ? d?.habituales ?? [] : []).map((h) => ({ key: h.id, nombre: h.nombre, tipo: 'habitual' })),
+                ...(d?.hechos ?? []).map((p) => ({ key: `hecho-${p.id}`, nombre: p.distribuidor.nombre, tipo: 'hecho' })),
               ];
               return (
                 <button
@@ -152,7 +166,7 @@ export default function CalendarioDistribuidorasPage() {
                         {entradas.map((e) => (
                           <span
                             key={e.key}
-                            className={`h-2 w-2 rounded-full ${e.tipo === 'habitual' ? 'border-[1.5px] border-kr-muted' : e.tipo === 'recibido' ? 'bg-kr-green-dark' : 'bg-kr-orange'}`}
+                            className={`h-2 w-2 rounded-full ${PUNTO[e.tipo]}`}
                           />
                         ))}
                       </span>
@@ -160,15 +174,9 @@ export default function CalendarioDistribuidorasPage() {
                         {entradas.slice(0, MAX_EN_CELDA).map((e) => (
                           <span
                             key={e.key}
-                            className={`truncate rounded-md px-1.5 py-px text-[11px] font-extrabold leading-tight ${
-                              e.tipo === 'habitual'
-                                ? 'border border-dashed border-kr-muted/60 text-kr-muted'
-                                : e.tipo === 'recibido'
-                                  ? 'bg-kr-green-soft text-kr-green-dark'
-                                  : 'bg-kr-orange text-white'
-                            }`}
+                            className={`truncate rounded-md px-1.5 py-px text-[11px] font-extrabold leading-tight ${ETIQUETA[e.tipo]}`}
                           >
-                            {e.nombre}
+                            {e.tipo === 'hecho' ? `↗ ${e.nombre}` : e.nombre}
                           </span>
                         ))}
                         {entradas.length > MAX_EN_CELDA && (
@@ -183,8 +191,9 @@ export default function CalendarioDistribuidorasPage() {
           </div>
 
           <div className="flex flex-wrap gap-x-4 gap-y-1 px-3 py-2.5 text-xs font-bold text-kr-muted sm:px-4">
-            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-kr-orange" />Pedido cargado</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-kr-orange" />Llega un pedido</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-kr-green-dark" />Ya llegó</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-kr-blue bg-white" />↗ Día que se hizo el pedido</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-kr-muted" />Entrega habitual (sin pedido)</span>
           </div>
         </Card>
@@ -199,6 +208,7 @@ export default function CalendarioDistribuidorasPage() {
           ) : (
             <EntregasDelDia
               pedidos={dia?.pedidos ?? []}
+              hechos={dia?.hechos}
               // una entrega habitual de un día que ya pasó no dice nada: solo cuentan los pedidos
               habituales={seleccionado >= hoy ? dia?.habituales : []}
               fecha={seleccionado}
@@ -207,25 +217,17 @@ export default function CalendarioDistribuidorasPage() {
               vacio="Ese día no llega ninguna distribuidora."
             />
           )}
-          {todas && todas.length > 0 && (
-            <label className="flex flex-col gap-1.5 border-t border-dashed border-kr-line pt-3">
-              <span className="text-[13px] font-extrabold text-kr-muted">Cargar un pedido para este día</span>
-              <select
-                value=""
-                onChange={(e) => { if (e.target.value) router.push(nuevoPedidoHref(e.target.value, seleccionado)); }}
-                className={inputClasses()}
-              >
-                <option value="">Elegí la distribuidora…</option>
-                {todas.map((d) => (
-                  <option key={d.id} value={d.id}>{d.nombre}</option>
-                ))}
-              </select>
-            </label>
-          )}
+          <div className="border-t border-dashed border-kr-line pt-3">
+            <button type="button" onClick={() => setCargando(true)} className={buttonClasses('secondary', 'md', 'w-full')}>
+              <Plus size={18} weight="bold" />
+              {seleccionado >= hoy ? 'Cargar un pedido que llega este día' : 'Cargar un pedido'}
+            </button>
+          </div>
         </Card>
       </div>
 
       {aRecibir && <RecibirPedidoModal pedido={aRecibir} onClose={() => setARecibir(null)} />}
+      {cargando && <CargarPedidoModal fechaEntregaInicial={seleccionado} onClose={() => setCargando(false)} />}
     </>
   );
 }

@@ -19,6 +19,7 @@ import { FACTURA_STATUS_LABEL, FACTURA_STATUS_TONE, facturaHref, fechaCorta } fr
 import {
   PEDIDO_DISTRIBUIDOR_LABEL,
   PEDIDO_DISTRIBUIDOR_TONE,
+  diaQueSePidio,
   diasEntre,
   fechaDePedido,
   fechaLargaDia,
@@ -90,12 +91,14 @@ export default function PedidoDistribuidorPage() {
   const hoy = hoyISO();
   const faltan = diasEntre(hoy, fecha);
   const pendiente = pedido.estado === 'PENDIENTE';
+  const pedidoEl = diaQueSePidio(pedido);
   const cuando =
-    pedido.estado === 'RECIBIDO' && pedido.recibidoAt
+    `Pedido ${pedidoEl === hoy ? 'hoy' : `el ${fechaLargaDia(pedidoEl)}`} · ` +
+    (pedido.estado === 'RECIBIDO' && pedido.recibidoAt
       ? `Llegó el ${fechaCorta(pedido.recibidoAt)} · era para el ${fechaLargaDia(fecha)}`
       : `${pendiente && faltan < 0 ? 'Tenía que llegar' : 'Llega'} el ${fechaLargaDia(fecha)}${
           pendiente ? (faltan === 0 ? ' (hoy)' : faltan === 1 ? ' (mañana)' : faltan > 1 ? ` (en ${faltan} días)` : ' · atrasado') : ''
-        }`;
+        }`);
 
   return (
     <>
@@ -113,7 +116,7 @@ export default function PedidoDistribuidorPage() {
               </Link>
               <button type="button" onClick={() => setRecibiendo(true)} className={buttonClasses('primary', 'md')}>
                 <CalendarCheck size={18} weight="bold" />
-                Marcar recibido
+                Llegó
               </button>
             </>
           ) : (

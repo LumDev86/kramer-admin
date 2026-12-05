@@ -3,15 +3,25 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDots, Truck, Warning } from '@phosphor-icons/react';
+import { CalendarDots, CheckCircle, Plus, Truck, Warning } from '@phosphor-icons/react';
 import { pedidosDistribuidor, PedidoDistribuidor } from '@/lib/api';
 import Modal from '@/components/ui/Modal';
+import { buttonClasses } from '@/components/ui/Button';
 import EntregasDelDia from '@/components/distribuidoras/EntregasDelDia';
 import RecibirPedidoModal from '@/components/distribuidoras/RecibirPedidoModal';
+import CargarPedidoModal from '@/components/distribuidoras/CargarPedidoModal';
 import { etiquetaDia, fechaLargaDia, hoyISO, sumarDias } from '@/components/distribuidoras/calendarioUtils';
 
 const DIAS = 7;
 const MAX_NOMBRES = 3;
+
+const MARCA: Record<string, string> = { llega: '● ', recibido: '● ', habitual: '○ ', hecho: '↗ ' };
+const TITULO: Record<string, string> = {
+  llega: 'Llega este día',
+  recibido: 'Ya llegó',
+  habitual: 'Entrega habitual, sin pedido cargado',
+  hecho: 'Pedido hecho este día (llega otro día)',
+};
 
 interface Props {
   // Ventas necesita saber si hay un modal abierto: mientras tanto, Tab y las teclas del carrito no son suyas
@@ -32,8 +42,9 @@ export default function EntregasSemana({ onModalChange }: Props) {
   const [diaAbierto, setDiaAbierto] = useState<string | null>(null);
   const [verAtrasados, setVerAtrasados] = useState(false);
   const [aRecibir, setARecibir] = useState<PedidoDistribuidor | null>(null);
+  const [cargando, setCargando] = useState(false);
 
-  const abierto = !!diaAbierto || verAtrasados || !!aRecibir;
+  const abierto = !!diaAbierto || verAtrasados || !!aRecibir || cargando;
   useEffect(() => onModalChange(abierto), [abierto, onModalChange]);
 
   const { data, isLoading, isError } = useQuery({
@@ -45,6 +56,8 @@ export default function EntregasSemana({ onModalChange }: Props) {
 
   const atrasados = data?.atrasados ?? [];
   const dia = data?.dias.find((d) => d.fecha === diaAbierto);
+  // lo que tiene que llegar hoy y todavía no llegó: botón "Llegó" a mano, sin abrir el día
+  const porLlegarHoy = (data?.dias.find((d) => d.fecha === hoy)?.pedidos ?? []).filter((p) => p.estado === 'PENDIENTE');
 
   return (
     <section aria-label="Entregas de distribuidoras" className="flex flex-col gap-2 rounded-2xl border border-kr-line bg-white px-3 py-2.5 sm:px-3.5">
@@ -52,6 +65,14 @@ export default function EntregasSemana({ onModalChange }: Props) {
         <Truck size={18} weight="bold" className="flex-shrink-0 text-kr-blue" />
         <h2 className="font-extrabold">Entregas de distribuidoras</h2>
         <span className="flex-1" />
+        <button
+          type="button"
+          onClick={() => setCargando(true)}
+          className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-extrabold text-kr-blue hover:underline"
+        >
+          <Plus size={16} weight="bold" />
+          Cargar pedido
+        </button>
         <Link href="/distribuidoras/calendario" className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-extrabold text-kr-blue hover:underline">
           <CalendarDots size={16} weight="bold" />
           Ver calendario
@@ -82,8 +103,10 @@ export default function EntregasSemana({ onModalChange }: Props) {
           {Array.from({ length: DIAS }, (_, i) => sumarDias(hoy, i)).map((fecha) => {
             const d = data?.dias.find((x) => x.fecha === fecha);
             const nombres = [
-              ...(d?.pedidos ?? []).map((p) => ({ key: p.id, nombre: p.distribuidor.nombre, recibido: p.estado === 'RECIBIDO', habitual: false })),
-              ...(d?.habituales ?? []).map((h) => ({ key: h.id, nombre: h.nombre, recibido: false, habitual: true })),
+              ...(d?.pedidos ?? []).map((p) => ({ key: p.id, nombre: p.distribuidor.nombre, tipo: p.estado === 'RECIBIDO' ? 'recibido' : 'llega' })),
+              ...(d?.habituales ?? []).map((h) => ({ key: h.id, nombre: h.nombre, tipo: 'habitual' })),
+              // los pedidos que se hicieron ese día van al final: lo importante es qué llega
+              ...(d?.hechos ?? []).map((p) => ({ key: `hecho-${p.id}`, nombre: p.distribuidor.nombre, tipo: 'hecho' })),
             ];
             const esHoy = fecha === hoy;
             return (
@@ -108,12 +131,18 @@ export default function EntregasSemana({ onModalChange }: Props) {
                       {nombres.slice(0, MAX_NOMBRES).map((n) => (
                         <span
                           key={n.key}
-                          title={n.habitual ? 'Entrega habitual, sin pedido cargado' : n.recibido ? 'Ya llegó' : 'Pedido cargado'}
+                          title={TITULO[n.tipo]}
                           className={`truncate text-[13px] font-extrabold leading-tight ${
-                            n.recibido ? 'text-kr-green-dark line-through decoration-2' : n.habitual ? 'text-kr-muted' : 'text-kr-navy'
+                            n.tipo === 'recibido'
+                              ? 'text-kr-green-dark line-through decoration-2'
+                              : n.tipo === 'habitual'
+                                ? 'text-kr-muted'
+                                : n.tipo === 'hecho'
+                                  ? 'text-[12px] text-kr-blue'
+                                  : 'text-kr-navy'
                           }`}
                         >
-                          {n.habitual ? '○ ' : '● '}
+                          {MARCA[n.tipo]}
                           {n.nombre}
                         </span>
                       ))}
@@ -129,14 +158,33 @@ export default function EntregasSemana({ onModalChange }: Props) {
         </ol>
       )}
 
+      {porLlegarHoy.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-0.5">
+          <span className="text-[13px] font-extrabold text-kr-muted">Hoy llega:</span>
+          {porLlegarHoy.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setARecibir(p)}
+              title={`Marcar que llegó el pedido a ${p.distribuidor.nombre}`}
+              className={buttonClasses('success', 'sm')}
+            >
+              <CheckCircle size={16} weight="bold" />
+              Llegó {p.distribuidor.nombre}
+            </button>
+          ))}
+        </div>
+      )}
+
       {diaAbierto && !aRecibir && (
         <Modal
-          title={etiquetaDia(diaAbierto, hoy) === 'Hoy' ? 'Llega hoy' : `Llega el ${fechaLargaDia(diaAbierto)}`}
+          title={etiquetaDia(diaAbierto, hoy) === 'Hoy' ? 'Hoy' : fechaLargaDia(diaAbierto)}
           subtitle={etiquetaDia(diaAbierto, hoy) === 'Hoy' ? fechaLargaDia(diaAbierto) : undefined}
           onClose={() => setDiaAbierto(null)}
         >
           <EntregasDelDia
             pedidos={dia?.pedidos ?? []}
+            hechos={dia?.hechos}
             habituales={dia?.habituales}
             fecha={diaAbierto}
             hoy={hoy}
@@ -156,6 +204,7 @@ export default function EntregasSemana({ onModalChange }: Props) {
       )}
 
       {aRecibir && <RecibirPedidoModal pedido={aRecibir} onClose={() => setARecibir(null)} />}
+      {cargando && <CargarPedidoModal onClose={() => setCargando(false)} />}
     </section>
   );
 }

@@ -11,14 +11,14 @@ import Field, { inputClasses } from '@/components/ui/Field';
 import ProductSearchModal from '@/components/ui/ProductSearchModal';
 import { buttonClasses } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
+import FechasDelPedido from '@/components/distribuidoras/FechasDelPedido';
 import {
-  fechaCortaDia,
+  diaQueSePidio,
   fechaDePedido,
   fechaLargaDia,
   hoyISO,
   pedidoHref,
   proximasFechasDeEntrega,
-  textoDiasEntrega,
 } from '@/components/distribuidoras/calendarioUtils';
 
 interface Props {
@@ -35,8 +35,8 @@ interface Linea {
   cantidad: string;
 }
 
-// un solo formulario para cargar y editar un pedido a una distribuidora: qué día llega, qué
-// productos (del catálogo) y una nota libre
+// un solo formulario para cargar y editar un pedido a una distribuidora: qué día se hizo y qué
+// día llega (lo obligatorio) y, si se quiere, qué productos (del catálogo) y una nota libre
 export default function PedidoDistribuidorForm({ distribuidor, pedido, fechaInicial }: Props) {
   const router = useRouter();
   const qc = useQueryClient();
@@ -45,6 +45,7 @@ export default function PedidoDistribuidorForm({ distribuidor, pedido, fechaInic
   const hoy = hoyISO();
   const sugeridas = proximasFechasDeEntrega(distribuidor.diasEntrega, hoy);
 
+  const [fechaPedido, setFechaPedido] = useState(pedido ? diaQueSePidio(pedido) : hoy);
   const [fecha, setFecha] = useState(pedido ? fechaDePedido(pedido) : fechaInicial ?? sugeridas[0] ?? '');
   const [lineas, setLineas] = useState<Linea[]>(
     pedido?.items.map((i) => ({
@@ -84,11 +85,13 @@ export default function PedidoDistribuidorForm({ distribuidor, pedido, fechaInic
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!fechaPedido) return setError('Elegí el día que hiciste el pedido.');
     if (!fecha) return setError('Elegí el día que llega.');
-    if (lineas.length === 0 && !nota.trim()) return setError('Agregá al menos un producto o escribí en la nota lo que pediste.');
+    if (fecha < fechaPedido) return setError('El día que llega no puede ser anterior al día que hiciste el pedido.');
     if (lineas.some((l) => !(parseFloat(l.cantidad) > 0))) return setError('Cada producto tiene que tener una cantidad mayor a cero.');
 
     const data = {
+      fechaPedido,
       fechaEntrega: fecha,
       nota: nota.trim(),
       items: lineas.map((l) => ({ productId: l.productId, cantidad: parseFloat(l.cantidad) })),
@@ -111,46 +114,22 @@ export default function PedidoDistribuidorForm({ distribuidor, pedido, fechaInic
   return (
     <>
       <form onSubmit={handleSubmit} className="flex w-full max-w-2xl flex-col gap-4">
-        <Card className="gap-4">
-          <Field
-            label="¿Qué día llega?"
-            htmlFor="pd-fecha"
-            hint={
-              distribuidor.diasEntrega.length > 0
-                ? `${distribuidor.nombre} entrega los ${textoDiasEntrega(distribuidor.diasEntrega)}.`
-                : 'Si esta distribuidora tiene días fijos de entrega, cargalos en "Editar" y te los sugerimos acá.'
-            }
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                id="pd-fecha"
-                type="date"
-                required
-                value={fecha}
-                onChange={(e) => setFecha(e.target.value)}
-                className={inputClasses('w-auto sm:w-48')}
-              />
-              {sugeridas.map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => setFecha(f)}
-                  aria-pressed={fecha === f}
-                  className={`min-h-10 rounded-xl border-[1.5px] px-3 text-sm font-extrabold transition-colors ${
-                    fecha === f ? 'border-kr-navy bg-kr-navy text-white' : 'border-kr-line bg-kr-paper text-kr-navy hover:border-kr-navy/40'
-                  }`}
-                >
-                  {fechaCortaDia(f)}
-                </button>
-              ))}
-            </div>
-            {fecha && <p className="text-sm font-extrabold text-kr-blue">Llega el {fechaLargaDia(fecha)}{fecha < hoy ? ' (ya pasó)' : ''}</p>}
-          </Field>
+        <Card>
+          <FechasDelPedido
+            idBase="pd"
+            fechaPedido={fechaPedido}
+            fechaEntrega={fecha}
+            onFechaPedido={setFechaPedido}
+            onFechaEntrega={setFecha}
+            distribuidor={distribuidor}
+          />
         </Card>
 
         <Card flush>
           <div className="flex flex-wrap items-center gap-3 border-b border-kr-line px-4 py-3 sm:px-5">
-            <CardTitle className="mr-auto">Productos</CardTitle>
+            <CardTitle className="mr-auto">
+              Productos <span className="text-sm font-bold text-kr-muted">(opcional)</span>
+            </CardTitle>
             <button type="button" onClick={() => setBuscando(true)} className={buttonClasses('secondary', 'sm')}>
               <Plus size={16} weight="bold" />
               Agregar producto
@@ -158,7 +137,7 @@ export default function PedidoDistribuidorForm({ distribuidor, pedido, fechaInic
           </div>
           {lineas.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm font-bold text-kr-muted">
-              Todavía no agregaste productos. Podés buscarlos en el catálogo o escribir lo que pediste en la nota.
+              No hace falta cargar productos: alcanza con las fechas. Si querés, agregalos del catálogo o anotalos abajo.
             </p>
           ) : (
             <ul>
