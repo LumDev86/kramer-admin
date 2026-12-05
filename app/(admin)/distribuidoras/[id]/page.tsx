@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { CaretRight, Camera, NotePencil, SpinnerGap, Warning } from '@phosphor-icons/react';
-import { distribuidores, facturas, Factura } from '@/lib/api';
+import { CalendarPlus, CaretRight, Camera, NotePencil, SpinnerGap, Warning } from '@phosphor-icons/react';
+import { distribuidores, facturas, pedidosDistribuidor, Factura } from '@/lib/api';
 import { money } from '@/lib/format';
 import PageHeader from '@/components/ui/PageHeader';
 import Segmented from '@/components/ui/Segmented';
@@ -17,11 +17,13 @@ import AplicarAumentoModal from '@/components/ui/AplicarAumentoModal';
 import ProductosDistribuidora from '@/components/distribuidoras/ProductosDistribuidora';
 import NuevaCompraMenu from '@/components/distribuidoras/NuevaCompraMenu';
 import CompraSueltaModal from '@/components/distribuidoras/CompraSueltaModal';
+import PedidosDistribuidora from '@/components/distribuidoras/PedidosDistribuidora';
+import { nuevoPedidoHref, textoDiasEntrega } from '@/components/distribuidoras/calendarioUtils';
 import { FACTURA_STATUS_LABEL, FACTURA_STATUS_TONE, facturaHref, fechaCorta, fechaGasto } from '@/components/distribuidoras/facturaUtils';
 import { haceCuanto, minutosDesde } from '@/components/pedidos/pedidoUtils';
 import { useF10 } from '@/lib/useF10';
 
-type Tab = 'facturas' | 'productos';
+type Tab = 'facturas' | 'pedidos' | 'productos';
 
 export default function DistribuidoraDetallePage() {
   const { id } = useParams() as { id: string };
@@ -44,6 +46,12 @@ export default function DistribuidoraDetallePage() {
   const { data: productos } = useQuery({
     queryKey: ['distribuidor', id, 'productos'],
     queryFn: () => distribuidores.getProductos(id),
+  });
+
+  // el número de la pestaña "Pedidos" son los que todavía no llegaron
+  const { data: pedidosPendientes } = useQuery({
+    queryKey: ['pedidos-distribuidor', { distribuidorId: id, estado: 'PENDIENTE' }],
+    queryFn: () => pedidosDistribuidor.getAll({ distribuidorId: id, estado: 'PENDIENTE', limit: 1 }),
   });
 
   const invalidate = () => {
@@ -120,11 +128,19 @@ export default function DistribuidoraDetallePage() {
       <PageHeader
         back={{ href: '/distribuidoras', label: 'Distribuidoras' }}
         title={data.nombre}
-        subtitle={[data.telefono ?? 'Sin teléfono', data.ivaDiscriminado ? 'IVA discriminado' : 'Precios con IVA incluido'].join(' · ')}
+        subtitle={[
+          data.telefono ?? 'Sin teléfono',
+          data.ivaDiscriminado ? 'IVA discriminado' : 'Precios con IVA incluido',
+          ...(data.diasEntrega.length > 0 ? [`Entrega los ${textoDiasEntrega(data.diasEntrega)}`] : []),
+        ].join(' · ')}
         actions={
           <>
             <Link href={`/distribuidoras/${id}/editar`} className={buttonClasses('secondary', 'md')}>
               Editar
+            </Link>
+            <Link href={nuevoPedidoHref(id)} className={buttonClasses('secondary', 'md')}>
+              <CalendarPlus size={18} weight="bold" />
+              Nuevo pedido
             </Link>
             <NuevaCompraMenu
               disabled={ocupado}
@@ -178,11 +194,14 @@ export default function DistribuidoraDetallePage() {
         onChange={setTab}
         options={[
           { value: 'facturas', label: 'Facturas', count: historial.length },
+          { value: 'pedidos', label: 'Pedidos', count: pedidosPendientes?.meta.total || undefined },
           { value: 'productos', label: 'Productos', count: productos?.length },
         ]}
       />
 
       {tab === 'facturas' && <HistorialFacturas distribuidorId={id} facturas={historial} />}
+
+      {tab === 'pedidos' && <PedidosDistribuidora distribuidorId={id} />}
 
       {tab === 'productos' && <ProductosDistribuidora distribuidorId={id} onAplicarAumento={() => setShowAumento(true)} />}
 

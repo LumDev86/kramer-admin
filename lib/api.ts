@@ -381,6 +381,8 @@ export interface Distribuidor {
   telefono: string | null;
   notas: string | null;
   ivaDiscriminado: boolean;
+  // días de la semana en que entrega siempre (0 = domingo ... 6 = sábado)
+  diasEntrega: number[];
   totalGastado?: number;
   createdAt: string;
 }
@@ -435,6 +437,8 @@ export interface Factura {
   cancelledAt: string | null;
   // cuándo se marcó que los precios ya se pasaron a PedidosYa (null = falta)
   revisadaPeyaAt: string | null;
+  // el pedido a la distribuidora con el que llegó (solo viene en distribuidores.getById)
+  pedidoDistribuidor?: { id: string; fechaEntrega: string } | null;
 }
 
 export interface DistribuidorConFacturas extends Distribuidor {
@@ -461,10 +465,12 @@ export interface ProductoAjustado {
 export const distribuidores = {
   getAll: () => request<Distribuidor[]>('/distribuidores'),
   getById: (id: string) => request<DistribuidorConFacturas>(`/distribuidores/${id}`),
-  create: (data: { nombre: string; telefono?: string; notas?: string; ivaDiscriminado?: boolean }) =>
+  create: (data: { nombre: string; telefono?: string; notas?: string; ivaDiscriminado?: boolean; diasEntrega?: number[] }) =>
     request<Distribuidor>('/distribuidores', { method: 'POST', body: JSON.stringify(data) }),
-  update: (id: string, data: { nombre?: string; telefono?: string | null; notas?: string | null; ivaDiscriminado?: boolean }) =>
-    request<Distribuidor>(`/distribuidores/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  update: (
+    id: string,
+    data: { nombre?: string; telefono?: string | null; notas?: string | null; ivaDiscriminado?: boolean; diasEntrega?: number[] }
+  ) => request<Distribuidor>(`/distribuidores/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   delete: (id: string) => request<void>(`/distribuidores/${id}`, { method: 'DELETE' }),
   getProductos: (id: string) => request<ProductoDistribuidor[]>(`/distribuidores/${id}/productos`),
   aplicarAumento: (id: string, data: { pct: number; productIds: string[] }) =>
@@ -517,6 +523,88 @@ export const facturas = {
   cancel: (facturaId: string) => request<Factura>(`/facturas/${facturaId}/cancel`, { method: 'POST' }),
   marcarRevisadaPeya: (facturaId: string, revisada: boolean) =>
     request<Factura>(`/facturas/${facturaId}/revisada-peya`, { method: 'PATCH', body: JSON.stringify({ revisada }) }),
+};
+
+// lo que el comercio le pidió a una distribuidora y qué día le llega (calendario de entregas).
+// No confundir con Pedido, que es el delivery de la tienda.
+export type PedidoDistribuidorEstado = 'PENDIENTE' | 'RECIBIDO' | 'CANCELADO';
+
+export interface PedidoDistribuidorItem {
+  id: string;
+  productId: string | null;
+  product: { id: string; title: string; imageUrl: string; isActive: boolean } | null;
+  // nombre del producto al cargar el pedido (queda aunque se borre del catálogo)
+  nombre: string;
+  cantidad: number;
+}
+
+export interface PedidoDistribuidor {
+  id: string;
+  distribuidorId: string;
+  distribuidor: { id: string; nombre: string; telefono: string | null };
+  // 'YYYY-MM-DDT00:00:00.000Z': usar solo los primeros 10 caracteres (ver fechaDePedido)
+  fechaEntrega: string;
+  estado: PedidoDistribuidorEstado;
+  nota: string | null;
+  items: PedidoDistribuidorItem[];
+  facturaId: string | null;
+  factura: { id: string; status: FacturaStatus; total: string; createdAt: string; confirmedAt: string | null } | null;
+  recibidoAt: string | null;
+  createdAt: string;
+}
+
+export interface PedidoDistribuidorDetalle extends Omit<PedidoDistribuidor, 'factura'> {
+  factura:
+    | (NonNullable<PedidoDistribuidor['factura']> & {
+        items: { productId: string | null; nombreDetectado: string; cantidad: number }[];
+      })
+    | null;
+}
+
+export interface DiaCalendario {
+  fecha: string; // YYYY-MM-DD
+  pedidos: PedidoDistribuidor[];
+  // entregan siempre ese día de la semana y no tienen un pedido cargado ese día
+  habituales: { id: string; nombre: string }[];
+}
+
+export interface CalendarioEntregas {
+  dias: DiaCalendario[];
+  // pendientes que tenían que llegar antes de `desde`
+  atrasados: PedidoDistribuidor[];
+}
+
+export interface PedidoDistribuidorInput {
+  fechaEntrega: string; // YYYY-MM-DD
+  nota?: string;
+  items: { productId: string; cantidad: number }[];
+}
+
+export const pedidosDistribuidor = {
+  // historial: los que ya no están pendientes. Pendientes vienen del que llega primero; el resto, del más reciente
+  getAll: (
+    params: { distribuidorId?: string; estado?: PedidoDistribuidorEstado; historial?: boolean; page?: number; limit?: number } = {}
+  ) => {
+    const q = new URLSearchParams();
+    if (params.distribuidorId) q.set('distribuidorId', params.distribuidorId);
+    if (params.estado) q.set('estado', params.estado);
+    if (params.historial) q.set('historial', '1');
+    if (params.page) q.set('page', String(params.page));
+    if (params.limit) q.set('limit', String(params.limit));
+    return request<PaginatedResponse<PedidoDistribuidor>>(`/pedidos-distribuidor?${q}`);
+  },
+  getCalendario: (desde: string, hasta: string) =>
+    request<CalendarioEntregas>(`/pedidos-distribuidor/calendario?desde=${desde}&hasta=${hasta}`),
+  getById: (id: string) => request<PedidoDistribuidorDetalle>(`/pedidos-distribuidor/${id}`),
+  create: (data: PedidoDistribuidorInput & { distribuidorId: string }) =>
+    request<PedidoDistribuidor>('/pedidos-distribuidor', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: PedidoDistribuidorInput) =>
+    request<PedidoDistribuidor>(`/pedidos-distribuidor/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  recibir: (id: string, facturaId?: string) =>
+    request<PedidoDistribuidor>(`/pedidos-distribuidor/${id}/recibir`, { method: 'POST', body: JSON.stringify({ facturaId }) }),
+  cancelar: (id: string) => request<PedidoDistribuidor>(`/pedidos-distribuidor/${id}/cancelar`, { method: 'POST' }),
+  reabrir: (id: string) => request<PedidoDistribuidor>(`/pedidos-distribuidor/${id}/reabrir`, { method: 'POST' }),
+  delete: (id: string) => request<void>(`/pedidos-distribuidor/${id}`, { method: 'DELETE' }),
 };
 
 export const banners = {

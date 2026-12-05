@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { CaretRight, Plus, Truck } from '@phosphor-icons/react';
+import { CalendarDots, CaretRight, Plus, Truck } from '@phosphor-icons/react';
+import { DIA_CORTO, ORDEN_SEMANA } from '@/components/distribuidoras/calendarioUtils';
 import { distribuidores } from '@/lib/api';
 import { money } from '@/lib/format';
 import PageHeader from '@/components/ui/PageHeader';
@@ -25,10 +26,16 @@ export default function DistribuidorasPage() {
         title="Distribuidoras"
         subtitle={data ? `${data.length} distribuidoras` : undefined}
         actions={
-          <Link href="/distribuidoras/nueva" className={buttonClasses('primary', 'md')}>
-            <Plus size={18} weight="bold" />
-            Nueva distribuidora
-          </Link>
+          <>
+            <Link href="/distribuidoras/calendario" className={buttonClasses('secondary', 'md')}>
+              <CalendarDots size={18} weight="bold" />
+              Calendario de entregas
+            </Link>
+            <Link href="/distribuidoras/nueva" className={buttonClasses('primary', 'md')}>
+              <Plus size={18} weight="bold" />
+              Nueva distribuidora
+            </Link>
+          </>
         }
       />
 
@@ -70,7 +77,10 @@ export default function DistribuidorasPage() {
                       </span>
                       <span className="min-w-0">
                         <span className="block font-extrabold leading-snug">{d.nombre}</span>
-                        <span className="block text-[13px] font-bold text-kr-muted">{d.telefono ?? 'Sin teléfono'}</span>
+                        <span className="block text-[13px] font-bold text-kr-muted">
+                          {d.telefono ?? 'Sin teléfono'}
+                          {d.diasEntrega.length > 0 && ` · entrega ${ORDEN_SEMANA.filter((x) => d.diasEntrega.includes(x)).map((x) => DIA_CORTO[x].toLowerCase()).join(', ')}`}
+                        </span>
                         <span className="mt-1 block md:hidden">{iva}</span>
                       </span>
                     </span>

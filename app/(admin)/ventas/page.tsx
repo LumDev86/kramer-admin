@@ -18,6 +18,7 @@ import EscaneoYManualCard from '@/components/ventas/EscaneoYManualCard';
 import CarritoTable from '@/components/ventas/CarritoTable';
 import CobroCard from '@/components/ventas/CobroCard';
 import VentaCobradaCard from '@/components/ventas/VentaCobradaCard';
+import EntregasSemana from '@/components/ventas/EntregasSemana';
 
 // ayuda de teclado abajo de la pantalla (solo en escritorio, donde hay teclado y lector)
 const KEY_HELP: [string[], string][] = [
@@ -57,6 +58,8 @@ export default function VentasPage() {
   const [sendWaOpen, setSendWaOpen] = useState(false);
   const [waPhone, setWaPhone] = useState('');
   const [ventasDelDiaOpen, setVentasDelDiaOpen] = useState(false);
+  // algún modal de la tira de entregas de distribuidoras (detalle del día, marcar recibido)
+  const [entregasModalOpen, setEntregasModalOpen] = useState(false);
   const [section, setSection] = useState<Section>('scan');
   const [cartIndex, setCartIndex] = useState(0);
   const cartContainerRef = useRef<HTMLDivElement>(null);
@@ -197,7 +200,8 @@ export default function VentasPage() {
 
   // mientras hay un modal abierto, Tab y las teclas de la sección "carrito" quedan en manos
   // del propio modal (tiene su recorrido natural o su propio manejo de teclado)
-  const anyModalOpen = productSearchOpen || clienteSearchOpen || manualOpen || !!toCancel || ventasDelDiaOpen || closeModalOpen;
+  const anyModalOpen =
+    productSearchOpen || clienteSearchOpen || manualOpen || !!toCancel || ventasDelDiaOpen || closeModalOpen || entregasModalOpen;
   const anyModalOpenRef = useRef(anyModalOpen);
   anyModalOpenRef.current = anyModalOpen;
 
@@ -481,6 +485,8 @@ export default function VentasPage() {
               </button>
             </div>
           </div>
+
+          <EntregasSemana onModalChange={setEntregasModalOpen} />
 
           <TicketsTabs
             tickets={tickets}

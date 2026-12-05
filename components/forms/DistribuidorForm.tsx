@@ -11,6 +11,7 @@ import ConfirmModal from '@/components/ui/ConfirmModal';
 import AjustarIvaModal from '@/components/ui/AjustarIvaModal';
 import { buttonClasses } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
+import { DIA_CORTO, ORDEN_SEMANA } from '@/components/distribuidoras/calendarioUtils';
 
 interface Props {
   distribuidor?: Distribuidor;
@@ -26,6 +27,7 @@ export default function DistribuidorForm({ distribuidor }: Props) {
   const [telefono, setTelefono] = useState(distribuidor?.telefono ?? '');
   const [notas, setNotas] = useState(distribuidor?.notas ?? '');
   const [ivaDiscriminado, setIvaDiscriminado] = useState(distribuidor?.ivaDiscriminado ?? true);
+  const [diasEntrega, setDiasEntrega] = useState<number[]>(distribuidor?.diasEntrega ?? []);
   const [loading, setLoading] = useState(false);
   // cambiar el IVA de una distribuidora que ya tiene productos también corrige sus costos:
   // eso lo hace AjustarIvaModal (suma o resta la alícuota y guarda la opción nueva)
@@ -51,6 +53,7 @@ export default function DistribuidorForm({ distribuidor }: Props) {
           nombre,
           telefono: telefono || null,
           notas: notas || null,
+          diasEntrega,
           // con productos, la opción la guarda el modal junto con el ajuste de costos
           ...(!conProductos && { ivaDiscriminado }),
         });
@@ -62,7 +65,7 @@ export default function DistribuidorForm({ distribuidor }: Props) {
         toast.show('Cambios guardados');
         router.push(`/distribuidoras/${distribuidor.id}`);
       } else {
-        const nueva = await distribuidores.create({ nombre, ivaDiscriminado, ...(telefono && { telefono }), ...(notas && { notas }) });
+        const nueva = await distribuidores.create({ nombre, ivaDiscriminado, diasEntrega, ...(telefono && { telefono }), ...(notas && { notas }) });
         invalidate();
         toast.show('Distribuidora creada');
         router.push(`/distribuidoras/${nueva.id}`);
@@ -119,6 +122,31 @@ export default function DistribuidorForm({ distribuidor }: Props) {
             className={inputClasses('min-h-20 resize-y')}
           />
         </Field>
+
+        <fieldset className="flex min-w-0 flex-col gap-1.5">
+          <legend className="mb-1.5 text-[13px] font-extrabold text-kr-muted">Días que entrega siempre</legend>
+          <div className="flex flex-wrap gap-1.5">
+            {ORDEN_SEMANA.map((d) => {
+              const on = diasEntrega.includes(d);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setDiasEntrega((prev) => (on ? prev.filter((x) => x !== d) : [...prev, d].sort((a, b) => a - b)))}
+                  className={`min-h-10 min-w-12 rounded-xl border-[1.5px] px-3 text-sm font-extrabold transition-colors ${
+                    on ? 'border-kr-navy bg-kr-navy text-white' : 'border-kr-line bg-kr-paper text-kr-muted hover:border-kr-navy/40 hover:text-kr-navy'
+                  }`}
+                >
+                  {DIA_CORTO[d]}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs font-bold text-kr-muted">
+            Aparecen en el calendario y en Ventas como &quot;entrega habitual&quot;, aunque no cargues el pedido. Dejalos vacíos si no tiene días fijos.
+          </p>
+        </fieldset>
 
         <div className="flex items-start gap-3 rounded-xl bg-kr-paper px-4 py-3">
           <div className="min-w-0 flex-1">

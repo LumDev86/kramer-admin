@@ -19,6 +19,7 @@ import FacturaItemRow from '@/components/distribuidoras/FacturaItemRow';
 import AgregarLineaManual from '@/components/distribuidoras/AgregarLineaManual';
 import AgregarProductoAFactura from '@/components/distribuidoras/AgregarProductoAFactura';
 import FacturaManualItemsTable from '@/components/distribuidoras/FacturaManualItemsTable';
+import PedidoDeLaFactura from '@/components/distribuidoras/PedidoDeLaFactura';
 import { FACTURA_STATUS_LABEL, FACTURA_STATUS_TONE, fechaCorta } from '@/components/distribuidoras/facturaUtils';
 
 export default function FacturaEditorPage() {
@@ -287,6 +288,8 @@ function FacturaEditor() {
           </button>
         </div>
       )}
+
+      <PedidoDeLaFactura distribuidorId={id} factura={factura} />
 
       {/* a mano o confirmada: arriba el campo para escanear/buscar y sumar productos */}
       {!revisionEscaneada && !cancelada && (
