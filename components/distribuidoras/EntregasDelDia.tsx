@@ -145,27 +145,32 @@ export default function EntregasDelDia({
       ))}
       {habituales.map((d) => (
         <li key={d.id} className="flex flex-col gap-2 rounded-xl border-[1.5px] border-dashed border-kr-line bg-kr-paper px-3.5 py-3">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+          <div className="flex items-center gap-2.5">
             <Truck size={20} weight="bold" className="flex-shrink-0 text-kr-muted" />
             <span className="min-w-0 flex-1">
               <span className="block font-extrabold">{d.nombre}</span>
               <span className="block text-[13px] font-bold text-kr-muted">Entrega habitual · sin pedido cargado</span>
             </span>
-            {onNota && !notaDe.has(d.id) && (
-              <button type="button" onClick={editarNota(d)} className={buttonClasses('ghost', 'sm')}>
-                <NotePencil size={18} weight="bold" />
-                Nota
-              </button>
-            )}
-            {fecha && (
-              <Link href={nuevoPedidoHref(d.id, fecha)} className={buttonClasses('secondary', 'sm')}>
-                Cargar pedido
-              </Link>
-            )}
           </div>
           {notaDe.has(d.id) && (
             <div className="pl-[30px]">
               <NotaDeLaFila texto={notaDe.get(d.id)!} onEditar={editarNota(d)} />
+            </div>
+          )}
+          {/* los botones abajo: al lado del nombre lo partían en el panel angosto del calendario */}
+          {((onNota && !notaDe.has(d.id)) || fecha) && (
+            <div className="flex flex-wrap gap-2 pl-[30px]">
+              {fecha && (
+                <Link href={nuevoPedidoHref(d.id, fecha)} className={buttonClasses('secondary', 'sm')}>
+                  Cargar pedido
+                </Link>
+              )}
+              {onNota && !notaDe.has(d.id) && (
+                <button type="button" onClick={editarNota(d)} className={buttonClasses('ghost', 'sm')}>
+                  <NotePencil size={18} weight="bold" />
+                  Nota
+                </button>
+              )}
             </div>
           )}
         </li>
