@@ -2,6 +2,7 @@
 
 import Field, { inputClasses } from '@/components/ui/Field';
 import { diasEntre, fechaCortaDia, fechaLargaDia, hoyISO, proximasFechasDeEntrega, sumarDias, textoDiasEntrega } from './calendarioUtils';
+import { etiquetaFeriado, useDiasEspeciales } from './useDiasEspeciales';
 
 interface Props {
   // para los ids de los inputs: hay más de un formulario con fechas en pantalla a la vez
@@ -27,6 +28,10 @@ export default function FechasDelPedido({ idBase, fechaPedido, fechaEntrega, onF
   // los días fijos de la distribuidora a partir del día del pedido
   const sugeridas = proximasFechasDeEntrega(distribuidor?.diasEntrega ?? [], fechaPedido || hoy);
   const demora = fechaPedido && fechaEntrega ? diasEntre(fechaPedido, fechaEntrega) : null;
+  // feriados de todas las fechas que se ven (pedido, sugeridas y la elegida)
+  const visibles = [ayer, hoy, fechaPedido, fechaEntrega, ...sugeridas].filter(Boolean).sort();
+  const almanaque = useDiasEspeciales(visibles[0], visibles[visibles.length - 1]);
+  const feriadoEntrega = fechaEntrega ? almanaque(fechaEntrega).feriado : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -71,17 +76,33 @@ export default function FechasDelPedido({ idBase, fechaPedido, fechaEntrega, onF
             onChange={(e) => onFechaEntrega(e.target.value)}
             className={inputClasses('w-auto sm:w-48')}
           />
-          {sugeridas.map((f) => (
-            <button key={f} type="button" onClick={() => onFechaEntrega(f)} aria-pressed={fechaEntrega === f} className={chipClasses(fechaEntrega === f)}>
-              {fechaCortaDia(f)}
-            </button>
-          ))}
+          {sugeridas.map((f) => {
+            const feriado = almanaque(f).feriado;
+            return (
+              <button
+                key={f}
+                type="button"
+                onClick={() => onFechaEntrega(f)}
+                aria-pressed={fechaEntrega === f}
+                title={feriado ? `${etiquetaFeriado(feriado)}: ${feriado.nombre}` : undefined}
+                className={chipClasses(fechaEntrega === f)}
+              >
+                {fechaCortaDia(f)}
+                {feriado && <span className={fechaEntrega === f ? 'text-white/80' : 'text-kr-orange-dark'}> · {etiquetaFeriado(feriado).toLowerCase()}</span>}
+              </button>
+            );
+          })}
         </div>
         {fechaEntrega && (
           <p className="text-sm font-extrabold text-kr-blue">
             Llega el {fechaLargaDia(fechaEntrega)}
             {fechaEntrega < hoy ? ' (ya pasó)' : ''}
             {demora !== null && demora > 0 && ` · ${demora} ${demora === 1 ? 'día' : 'días'} después del pedido`}
+          </p>
+        )}
+        {feriadoEntrega && (
+          <p className="text-sm font-extrabold text-kr-orange-dark">
+            Ese día es {feriadoEntrega.tipo === 'feriado' ? 'feriado' : 'no laborable'} ({feriadoEntrega.nombre}): confirmá que la distribuidora entrega.
           </p>
         )}
         {demora !== null && demora < 0 && (

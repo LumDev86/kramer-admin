@@ -10,6 +10,8 @@ import { buttonClasses } from '@/components/ui/Button';
 import EntregasDelDia from '@/components/distribuidoras/EntregasDelDia';
 import RecibirPedidoModal from '@/components/distribuidoras/RecibirPedidoModal';
 import CargarPedidoModal from '@/components/distribuidoras/CargarPedidoModal';
+import AvisoDelDia from '@/components/distribuidoras/AvisoDelDia';
+import { useDiasEspeciales } from '@/components/distribuidoras/useDiasEspeciales';
 import {
   DIA_CORTO,
   ORDEN_SEMANA,
@@ -76,8 +78,11 @@ export default function CalendarioDistribuidorasPage() {
     queryFn: () => pedidosDistribuidor.getCalendario(hoy, hoy),
   });
 
+  const almanaque = useDiasEspeciales(inicio, fin);
+
   const porFecha = new Map((data?.dias ?? []).map((d) => [d.fecha, d]));
   const dia = porFecha.get(seleccionado);
+  const habitualesDelElegido = seleccionado >= hoy ? dia?.habituales ?? [] : [];
   const atrasados = deHoy?.atrasados ?? [];
 
   const irAMes = (delta: number) => {
@@ -91,7 +96,7 @@ export default function CalendarioDistribuidorasPage() {
       <PageHeader
         back={{ href: '/distribuidoras', label: 'Distribuidoras' }}
         title="Calendario de entregas"
-        subtitle="Qué día le hiciste el pedido a cada distribuidora, qué día llega y las entregas habituales."
+        subtitle="Qué día le hiciste el pedido a cada distribuidora, qué día llega, las entregas habituales y los feriados."
       />
 
       {atrasados.length > 0 && (
@@ -136,6 +141,9 @@ export default function CalendarioDistribuidorasPage() {
               const delMes = f.slice(0, 7) === mes.slice(0, 7);
               const esHoy = f === hoy;
               const elegido = f === seleccionado;
+              const { feriado, especiales } = almanaque(f);
+              // como en el almanaque de pared: el número en rojo los feriados y no laborables
+              const rojo = !!feriado;
               const entradas = [
                 ...(d?.pedidos ?? []).map((p) => ({ key: p.id, nombre: p.distribuidor.nombre, tipo: p.estado === 'RECIBIDO' ? 'recibido' : 'pedido' })),
                 ...(f >= hoy ? d?.habituales ?? [] : []).map((h) => ({ key: h.id, nombre: h.nombre, tipo: 'habitual' })),
@@ -147,17 +155,32 @@ export default function CalendarioDistribuidorasPage() {
                   type="button"
                   onClick={() => setSeleccionado(f)}
                   aria-pressed={elegido}
-                  aria-label={`${fechaLargaDia(f)}: ${entradas.length === 0 ? 'sin entregas' : entradas.map((e) => e.nombre).join(', ')}`}
+                  aria-label={`${fechaLargaDia(f)}${feriado ? ` (${feriado.nombre})` : ''}: ${entradas.length === 0 ? 'sin entregas' : entradas.map((e) => e.nombre).join(', ')}`}
+                  title={[feriado?.nombre, ...especiales.map((e) => e.nombre)].filter(Boolean).join(' · ') || undefined}
                   className={`flex min-h-[72px] min-w-0 flex-col gap-1 border-b border-r border-kr-line p-1 text-left transition-colors last:border-r-0 sm:min-h-[96px] sm:p-1.5 [&:nth-child(7n)]:border-r-0 ${
                     elegido ? 'bg-kr-yellow-soft shadow-[inset_0_0_0_2px_#0F1A3C]' : delMes ? 'bg-white hover:bg-kr-paper' : 'bg-kr-paper/60 hover:bg-kr-paper'
                   }`}
                 >
-                  <span
-                    className={`flex h-6 w-6 items-center justify-center self-start rounded-full text-[13px] font-extrabold tabular-nums ${
-                      esHoy ? 'bg-kr-navy text-white' : delMes ? 'text-kr-navy' : 'text-kr-muted/50'
-                    }`}
-                  >
-                    {numeroDeDia(f)}
+                  <span className="flex min-w-0 items-center gap-1">
+                    <span
+                      className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-[13px] font-extrabold tabular-nums ${
+                        esHoy
+                          ? rojo ? 'bg-kr-orange-dark text-white' : 'bg-kr-navy text-white'
+                          : rojo ? delMes ? 'text-kr-orange-dark' : 'text-kr-orange-dark/50' : delMes ? 'text-kr-navy' : 'text-kr-muted/50'
+                      }`}
+                    >
+                      {numeroDeDia(f)}
+                    </span>
+                    {/* desde sm: qué feriado o fecha es (el feriado manda) */}
+                    {(feriado || especiales[0]) && (
+                      <span
+                        className={`hidden truncate text-[10px] font-extrabold leading-tight sm:block ${
+                          feriado ? 'text-kr-orange-dark' : 'text-kr-blue'
+                        } ${delMes ? '' : 'opacity-50'}`}
+                      >
+                        {feriado ? feriado.nombre : especiales[0].nombre}
+                      </span>
+                    )}
                   </span>
                   {isLoading ? null : (
                     <>
@@ -195,6 +218,8 @@ export default function CalendarioDistribuidorasPage() {
             <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-kr-green-dark" />Ya llegó</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-kr-blue bg-white" />↗ Día que se hizo el pedido</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-kr-muted" />Entrega habitual (sin pedido)</span>
+            <span className="inline-flex items-center gap-1.5"><span className="font-extrabold text-kr-orange-dark">12</span>Feriado o no laborable</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-kr-blue-soft ring-1 ring-kr-blue" />Fecha especial (Día de la Madre, del Niño…)</span>
           </div>
         </Card>
 
@@ -203,6 +228,10 @@ export default function CalendarioDistribuidorasPage() {
             {Math.abs(diasEntre(hoy, seleccionado)) <= 1 && `${etiquetaDia(seleccionado, hoy)} · `}
             {fechaLargaDia(seleccionado)}
           </CardTitle>
+          <AvisoDelDia
+            dia={almanaque(seleccionado)}
+            hayEntregas={seleccionado >= hoy && ((dia?.pedidos.length ?? 0) > 0 || habitualesDelElegido.length > 0)}
+          />
           {isLoading ? (
             <div className="h-24 animate-pulse rounded-xl bg-kr-sand" />
           ) : (
@@ -210,7 +239,7 @@ export default function CalendarioDistribuidorasPage() {
               pedidos={dia?.pedidos ?? []}
               hechos={dia?.hechos}
               // una entrega habitual de un día que ya pasó no dice nada: solo cuentan los pedidos
-              habituales={seleccionado >= hoy ? dia?.habituales : []}
+              habituales={habitualesDelElegido}
               fecha={seleccionado}
               hoy={hoy}
               onRecibir={setARecibir}

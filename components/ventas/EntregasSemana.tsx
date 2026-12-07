@@ -10,6 +10,8 @@ import { buttonClasses } from '@/components/ui/Button';
 import EntregasDelDia from '@/components/distribuidoras/EntregasDelDia';
 import RecibirPedidoModal from '@/components/distribuidoras/RecibirPedidoModal';
 import CargarPedidoModal from '@/components/distribuidoras/CargarPedidoModal';
+import AvisoDelDia from '@/components/distribuidoras/AvisoDelDia';
+import { useDiasEspeciales } from '@/components/distribuidoras/useDiasEspeciales';
 import { etiquetaDia, fechaLargaDia, hoyISO, sumarDias } from '@/components/distribuidoras/calendarioUtils';
 
 const DIAS = 7;
@@ -53,6 +55,8 @@ export default function EntregasSemana({ onModalChange }: Props) {
     // si alguien carga o recibe un pedido desde otra PC, que aparezca solo
     refetchInterval: 5 * 60_000,
   });
+
+  const almanaque = useDiasEspeciales(hoy, hasta);
 
   const atrasados = data?.atrasados ?? [];
   const dia = data?.dias.find((d) => d.fecha === diaAbierto);
@@ -109,19 +113,28 @@ export default function EntregasSemana({ onModalChange }: Props) {
               ...(d?.hechos ?? []).map((p) => ({ key: `hecho-${p.id}`, nombre: p.distribuidor.nombre, tipo: 'hecho' })),
             ];
             const esHoy = fecha === hoy;
+            const { feriado, especiales } = almanaque(fecha);
+            const queEs = feriado ?? especiales[0];
             return (
               <li key={fecha} className="w-[128px] flex-shrink-0 snap-start lg:w-auto">
                 <button
                   type="button"
                   onClick={() => setDiaAbierto(fecha)}
-                  aria-label={`${etiquetaDia(fecha, hoy)}: ${nombres.length === 0 ? 'no llega nadie' : nombres.map((n) => n.nombre).join(', ')}`}
+                  title={[feriado?.nombre, ...especiales.map((e) => e.nombre)].filter(Boolean).join(' · ') || undefined}
+                  aria-label={`${etiquetaDia(fecha, hoy)}${queEs ? ` (${queEs.nombre})` : ''}: ${nombres.length === 0 ? 'no llega nadie' : nombres.map((n) => n.nombre).join(', ')}`}
                   className={`flex h-full min-h-[76px] w-full flex-col gap-1 rounded-xl border-[1.5px] px-2.5 py-2 text-left transition-colors ${
                     esHoy ? 'border-kr-navy bg-kr-yellow-soft' : 'border-kr-line bg-kr-paper hover:border-kr-navy/40'
                   }`}
                 >
-                  <span className={`text-[11px] font-extrabold uppercase tracking-wide ${esHoy ? 'text-kr-navy' : 'text-kr-muted'}`}>
+                  <span className={`text-[11px] font-extrabold uppercase tracking-wide ${feriado ? 'text-kr-orange-dark' : esHoy ? 'text-kr-navy' : 'text-kr-muted'}`}>
                     {etiquetaDia(fecha, hoy)}
+                    {feriado && ` · ${feriado.tipo === 'feriado' ? 'Feriado' : 'No lab.'}`}
                   </span>
+                  {queEs && (
+                    <span className={`-mt-0.5 truncate text-[11px] font-bold leading-tight ${feriado ? 'text-kr-orange-dark' : 'text-kr-blue'}`}>
+                      {queEs.nombre}
+                    </span>
+                  )}
                   {isLoading ? (
                     <span className="h-4 w-16 animate-pulse rounded bg-kr-sand" />
                   ) : nombres.length === 0 ? (
@@ -182,14 +195,20 @@ export default function EntregasSemana({ onModalChange }: Props) {
           subtitle={etiquetaDia(diaAbierto, hoy) === 'Hoy' ? fechaLargaDia(diaAbierto) : undefined}
           onClose={() => setDiaAbierto(null)}
         >
-          <EntregasDelDia
-            pedidos={dia?.pedidos ?? []}
-            hechos={dia?.hechos}
-            habituales={dia?.habituales}
-            fecha={diaAbierto}
-            hoy={hoy}
-            onRecibir={setARecibir}
-          />
+          <div className="flex flex-col gap-3">
+            <AvisoDelDia
+              dia={almanaque(diaAbierto)}
+              hayEntregas={(dia?.pedidos.length ?? 0) > 0 || (dia?.habituales.length ?? 0) > 0}
+            />
+            <EntregasDelDia
+              pedidos={dia?.pedidos ?? []}
+              hechos={dia?.hechos}
+              habituales={dia?.habituales}
+              fecha={diaAbierto}
+              hoy={hoy}
+              onRecibir={setARecibir}
+            />
+          </div>
         </Modal>
       )}
 

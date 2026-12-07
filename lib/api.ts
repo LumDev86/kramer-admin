@@ -617,6 +617,20 @@ export const pedidosDistribuidor = {
   delete: (id: string) => request<void>(`/pedidos-distribuidor/${id}`, { method: 'DELETE' }),
 };
 
+// feriado: nacional (incluye los trasladados y los que se agregan por decreto); no_laborable:
+// puentes turísticos y Jueves Santo; fecha_especial: Día de la Madre, del Niño, etc.
+export type TipoDiaEspecial = 'feriado' | 'no_laborable' | 'fecha_especial';
+
+export interface DiaEspecial {
+  fecha: string; // YYYY-MM-DD
+  nombre: string;
+  tipo: TipoDiaEspecial;
+}
+
+export const feriados = {
+  getAnio: (anio: number) => request<DiaEspecial[]>(`/feriados?anio=${anio}`),
+};
+
 export const banners = {
   getAll: () => request<Banner[]>('/banners?all=true'),
   getById: (id: string) => request<Banner>(`/banners/${id}`),
