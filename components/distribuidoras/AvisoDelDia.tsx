@@ -23,8 +23,8 @@ export default function AvisoDelDia({ dia, hayEntregas }: Props) {
             {hayEntregas && (
               <span className="block text-[13px] text-kr-navy/80">
                 {dia.feriado.tipo === 'feriado'
-                  ? 'Muchas distribuidoras no entregan los feriados: confirmá que vienen.'
-                  : 'Algunas distribuidoras no trabajan los días no laborables: confirmá que vienen.'}
+                  ? 'Muchas distribuidoras no entregan los feriados: confirmá que vienen. Si no, dejá una nota o pasá el pedido a otro día.'
+                  : 'Algunas distribuidoras no trabajan los días no laborables: confirmá que vienen. Si no, dejá una nota o pasá el pedido a otro día.'}
 </span>
             )}
           </span>

@@ -11,6 +11,8 @@ import EntregasDelDia from '@/components/distribuidoras/EntregasDelDia';
 import RecibirPedidoModal from '@/components/distribuidoras/RecibirPedidoModal';
 import CargarPedidoModal from '@/components/distribuidoras/CargarPedidoModal';
 import AvisoDelDia from '@/components/distribuidoras/AvisoDelDia';
+import NotaDelDiaModal, { NotaAEditar } from '@/components/distribuidoras/NotaDelDiaModal';
+import MoverPedidoModal from '@/components/distribuidoras/MoverPedidoModal';
 import { useDiasEspeciales } from '@/components/distribuidoras/useDiasEspeciales';
 import {
   DIA_CORTO,
@@ -43,13 +45,14 @@ const armarGrilla = (primero: string) => {
 
 const MAX_EN_CELDA = 3;
 
-type Tipo = 'pedido' | 'recibido' | 'habitual' | 'hecho';
+type Tipo = 'pedido' | 'recibido' | 'habitual' | 'hecho' | 'nota';
 
 const PUNTO: Record<string, string> = {
   pedido: 'bg-kr-orange',
   recibido: 'bg-kr-green-dark',
   habitual: 'border-[1.5px] border-kr-muted',
   hecho: 'border-[1.5px] border-kr-blue bg-white',
+  nota: 'bg-kr-yellow ring-1 ring-kr-navy/40',
 } satisfies Record<Tipo, string>;
 
 const ETIQUETA: Record<string, string> = {
@@ -57,6 +60,7 @@ const ETIQUETA: Record<string, string> = {
   recibido: 'bg-kr-green-soft text-kr-green-dark',
   habitual: 'border border-dashed border-kr-muted/60 text-kr-muted',
   hecho: 'border border-kr-blue/40 bg-white text-kr-blue',
+  nota: 'bg-kr-yellow-soft text-kr-navy',
 } satisfies Record<Tipo, string>;
 
 export default function CalendarioDistribuidorasPage() {
@@ -65,6 +69,8 @@ export default function CalendarioDistribuidorasPage() {
   const [seleccionado, setSeleccionado] = useState(hoy);
   const [aRecibir, setARecibir] = useState<PedidoDistribuidor | null>(null);
   const [cargando, setCargando] = useState(false);
+  const [aNotar, setANotar] = useState<NotaAEditar | null>(null);
+  const [aMover, setAMover] = useState<PedidoDistribuidor | null>(null);
 
   const { inicio, fin, dias } = armarGrilla(mes);
 
@@ -105,7 +111,7 @@ export default function CalendarioDistribuidorasPage() {
             <Warning size={20} weight="fill" className="text-kr-orange-dark" />
             {atrasados.length === 1 ? 'Un pedido' : `${atrasados.length} pedidos`} sin marcar como recibido
           </p>
-          <EntregasDelDia pedidos={atrasados} hoy={hoy} onRecibir={setARecibir} mostrarFecha />
+          <EntregasDelDia pedidos={atrasados} hoy={hoy} onRecibir={setARecibir} onMover={setAMover} mostrarFecha />
         </section>
       )}
 
@@ -144,10 +150,16 @@ export default function CalendarioDistribuidorasPage() {
               const { feriado, especiales } = almanaque(f);
               // como en el almanaque de pared: el número en rojo los feriados y no laborables
               const rojo = !!feriado;
-              const entradas = [
-                ...(d?.pedidos ?? []).map((p) => ({ key: p.id, nombre: p.distribuidor.nombre, tipo: p.estado === 'RECIBIDO' ? 'recibido' : 'pedido' })),
-                ...(f >= hoy ? d?.habituales ?? [] : []).map((h) => ({ key: h.id, nombre: h.nombre, tipo: 'habitual' })),
-                ...(d?.hechos ?? []).map((p) => ({ key: `hecho-${p.id}`, nombre: p.distribuidor.nombre, tipo: 'hecho' })),
+              const notaDe = new Map((d?.notas ?? []).map((n) => [n.distribuidorId, n.texto]));
+              const habituales = f >= hoy ? d?.habituales ?? [] : [];
+              const entradas: { key: string; nombre: string; tipo: Tipo; nota?: string }[] = [
+                ...(d?.pedidos ?? []).map((p) => ({ key: p.id, nombre: p.distribuidor.nombre, tipo: (p.estado === 'RECIBIDO' ? 'recibido' : 'pedido') as Tipo, nota: notaDe.get(p.distribuidorId) })),
+                ...habituales.map((h) => ({ key: h.id, nombre: h.nombre, tipo: 'habitual' as Tipo, nota: notaDe.get(h.id) })),
+                // notas de distribuidoras que ese día no llegan (ej. el pedido se pasó a otro día)
+                ...(d?.notas ?? [])
+                  .filter((n) => !d?.pedidos.some((p) => p.distribuidorId === n.distribuidorId) && !habituales.some((h) => h.id === n.distribuidorId))
+                  .map((n) => ({ key: `nota-${n.id}`, nombre: n.distribuidor.nombre, tipo: 'nota' as Tipo, nota: n.texto })),
+                ...(d?.hechos ?? []).map((p) => ({ key: `hecho-${p.id}`, nombre: p.distribuidor.nombre, tipo: 'hecho' as Tipo })),
               ];
               return (
                 <button
@@ -197,9 +209,11 @@ export default function CalendarioDistribuidorasPage() {
                         {entradas.slice(0, MAX_EN_CELDA).map((e) => (
                           <span
                             key={e.key}
+                            title={e.nota ? `Nota: ${e.nota}` : undefined}
                             className={`truncate rounded-md px-1.5 py-px text-[11px] font-extrabold leading-tight ${ETIQUETA[e.tipo]}`}
                           >
-                            {e.tipo === 'hecho' ? `↗ ${e.nombre}` : e.nombre}
+                            {/* el ✎ va adelante: al final lo corta el truncado */}
+                            {e.tipo === 'hecho' ? `↗ ${e.nombre}` : e.nota ? `✎ ${e.nombre}` : e.nombre}
                           </span>
                         ))}
                         {entradas.length > MAX_EN_CELDA && (
@@ -218,6 +232,7 @@ export default function CalendarioDistribuidorasPage() {
             <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-kr-green-dark" />Ya llegó</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-kr-blue bg-white" />↗ Día que se hizo el pedido</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-kr-muted" />Entrega habitual (sin pedido)</span>
+            <span className="inline-flex items-center gap-1.5"><span className="font-extrabold text-kr-navy">✎</span>Tiene una nota del día</span>
             <span className="inline-flex items-center gap-1.5"><span className="font-extrabold text-kr-orange-dark">12</span>Feriado o no laborable</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-kr-blue-soft ring-1 ring-kr-blue" />Fecha especial (Día de la Madre, del Niño…)</span>
           </div>
@@ -243,6 +258,9 @@ export default function CalendarioDistribuidorasPage() {
               fecha={seleccionado}
               hoy={hoy}
               onRecibir={setARecibir}
+              notas={dia?.notas}
+              onNota={(distribuidor, texto) => setANotar({ distribuidor, fecha: seleccionado, texto })}
+              onMover={setAMover}
               vacio="Ese día no llega ninguna distribuidora."
             />
           )}
@@ -256,6 +274,8 @@ export default function CalendarioDistribuidorasPage() {
       </div>
 
       {aRecibir && <RecibirPedidoModal pedido={aRecibir} onClose={() => setARecibir(null)} />}
+      {aNotar && <NotaDelDiaModal {...aNotar} onClose={() => setANotar(null)} />}
+      {aMover && <MoverPedidoModal pedido={aMover} onClose={() => setAMover(null)} />}
       {cargando && <CargarPedidoModal fechaEntregaInicial={seleccionado} onClose={() => setCargando(false)} />}
     </>
   );

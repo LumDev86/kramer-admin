@@ -11,18 +11,21 @@ import EntregasDelDia from '@/components/distribuidoras/EntregasDelDia';
 import RecibirPedidoModal from '@/components/distribuidoras/RecibirPedidoModal';
 import CargarPedidoModal from '@/components/distribuidoras/CargarPedidoModal';
 import AvisoDelDia from '@/components/distribuidoras/AvisoDelDia';
+import NotaDelDiaModal, { NotaAEditar } from '@/components/distribuidoras/NotaDelDiaModal';
+import MoverPedidoModal from '@/components/distribuidoras/MoverPedidoModal';
 import { useDiasEspeciales } from '@/components/distribuidoras/useDiasEspeciales';
 import { etiquetaDia, fechaLargaDia, hoyISO, sumarDias } from '@/components/distribuidoras/calendarioUtils';
 
 const DIAS = 7;
 const MAX_NOMBRES = 3;
 
-const MARCA: Record<string, string> = { llega: '● ', recibido: '● ', habitual: '○ ', hecho: '↗ ' };
+const MARCA: Record<string, string> = { llega: '● ', recibido: '● ', habitual: '○ ', hecho: '↗ ', nota: '✎ ' };
 const TITULO: Record<string, string> = {
   llega: 'Llega este día',
   recibido: 'Ya llegó',
   habitual: 'Entrega habitual, sin pedido cargado',
   hecho: 'Pedido hecho este día (llega otro día)',
+  nota: 'Nota del día',
 };
 
 interface Props {
@@ -45,8 +48,12 @@ export default function EntregasSemana({ onModalChange }: Props) {
   const [verAtrasados, setVerAtrasados] = useState(false);
   const [aRecibir, setARecibir] = useState<PedidoDistribuidor | null>(null);
   const [cargando, setCargando] = useState(false);
+  const [aNotar, setANotar] = useState<NotaAEditar | null>(null);
+  const [aMover, setAMover] = useState<PedidoDistribuidor | null>(null);
+  // un modal por vez: mientras se recibe, anota o mueve, el día/atrasados quedan cerrados debajo
+  const accion = !!aRecibir || !!aNotar || !!aMover;
 
-  const abierto = !!diaAbierto || verAtrasados || !!aRecibir || cargando;
+  const abierto = !!diaAbierto || verAtrasados || accion || cargando;
   useEffect(() => onModalChange(abierto), [abierto, onModalChange]);
 
   const { data, isLoading, isError } = useQuery({
@@ -106,9 +113,14 @@ export default function EntregasSemana({ onModalChange }: Props) {
         <ol className="-mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:grid lg:grid-cols-7 lg:overflow-visible">
           {Array.from({ length: DIAS }, (_, i) => sumarDias(hoy, i)).map((fecha) => {
             const d = data?.dias.find((x) => x.fecha === fecha);
-            const nombres = [
-              ...(d?.pedidos ?? []).map((p) => ({ key: p.id, nombre: p.distribuidor.nombre, tipo: p.estado === 'RECIBIDO' ? 'recibido' : 'llega' })),
-              ...(d?.habituales ?? []).map((h) => ({ key: h.id, nombre: h.nombre, tipo: 'habitual' })),
+            const notaDe = new Map((d?.notas ?? []).map((n) => [n.distribuidorId, n.texto]));
+            const nombres: { key: string; nombre: string; tipo: string; nota?: string }[] = [
+              ...(d?.pedidos ?? []).map((p) => ({ key: p.id, nombre: p.distribuidor.nombre, tipo: p.estado === 'RECIBIDO' ? 'recibido' : 'llega', nota: notaDe.get(p.distribuidorId) })),
+              ...(d?.habituales ?? []).map((h) => ({ key: h.id, nombre: h.nombre, tipo: 'habitual', nota: notaDe.get(h.id) })),
+              // notas de distribuidoras que ese día no llegan (ej. el pedido se pasó a otro día)
+              ...(d?.notas ?? [])
+                .filter((n) => !d?.pedidos.some((p) => p.distribuidorId === n.distribuidorId) && !d?.habituales.some((h) => h.id === n.distribuidorId))
+                .map((n) => ({ key: `nota-${n.id}`, nombre: n.distribuidor.nombre, tipo: 'nota', nota: n.texto })),
               // los pedidos que se hicieron ese día van al final: lo importante es qué llega
               ...(d?.hechos ?? []).map((p) => ({ key: `hecho-${p.id}`, nombre: p.distribuidor.nombre, tipo: 'hecho' })),
             ];
@@ -144,7 +156,7 @@ export default function EntregasSemana({ onModalChange }: Props) {
                       {nombres.slice(0, MAX_NOMBRES).map((n) => (
                         <span
                           key={n.key}
-                          title={TITULO[n.tipo]}
+                          title={n.nota ? `${TITULO[n.tipo]} · Nota: ${n.nota}` : TITULO[n.tipo]}
                           className={`truncate text-[13px] font-extrabold leading-tight ${
                             n.tipo === 'recibido'
                               ? 'text-kr-green-dark line-through decoration-2'
@@ -152,10 +164,14 @@ export default function EntregasSemana({ onModalChange }: Props) {
                                 ? 'text-kr-muted'
                                 : n.tipo === 'hecho'
                                   ? 'text-[12px] text-kr-blue'
-                                  : 'text-kr-navy'
+                                  : n.tipo === 'nota'
+                                    ? 'text-[12px] text-kr-muted'
+                                    : 'text-kr-navy'
                           }`}
                         >
                           {MARCA[n.tipo]}
+                          {/* el ✎ va adelante: al final lo corta el truncado */}
+                          {n.nota && n.tipo !== 'nota' && '✎ '}
                           {n.nombre}
                         </span>
                       ))}
@@ -189,7 +205,7 @@ export default function EntregasSemana({ onModalChange }: Props) {
         </div>
       )}
 
-      {diaAbierto && !aRecibir && (
+      {diaAbierto && !accion && (
         <Modal
           title={etiquetaDia(diaAbierto, hoy) === 'Hoy' ? 'Hoy' : fechaLargaDia(diaAbierto)}
           subtitle={etiquetaDia(diaAbierto, hoy) === 'Hoy' ? fechaLargaDia(diaAbierto) : undefined}
@@ -207,22 +223,27 @@ export default function EntregasSemana({ onModalChange }: Props) {
               fecha={diaAbierto}
               hoy={hoy}
               onRecibir={setARecibir}
+              notas={dia?.notas}
+              onNota={(distribuidor, texto) => setANotar({ distribuidor, fecha: diaAbierto, texto })}
+              onMover={setAMover}
             />
           </div>
         </Modal>
       )}
 
-      {verAtrasados && !aRecibir && (
+      {verAtrasados && !accion && (
         <Modal
           title="Pedidos sin marcar como recibidos"
           subtitle="Tenían que llegar antes de hoy. Si ya llegaron, marcalos; si no van a venir, cancelalos desde el pedido."
           onClose={() => setVerAtrasados(false)}
         >
-          <EntregasDelDia pedidos={atrasados} hoy={hoy} onRecibir={setARecibir} mostrarFecha vacio="No hay pedidos atrasados." />
+          <EntregasDelDia pedidos={atrasados} hoy={hoy} onRecibir={setARecibir} onMover={setAMover} mostrarFecha vacio="No hay pedidos atrasados." />
         </Modal>
       )}
 
       {aRecibir && <RecibirPedidoModal pedido={aRecibir} onClose={() => setARecibir(null)} />}
+      {aNotar && <NotaDelDiaModal {...aNotar} onClose={() => setANotar(null)} />}
+      {aMover && <MoverPedidoModal pedido={aMover} onClose={() => setAMover(null)} />}
       {cargando && <CargarPedidoModal onClose={() => setCargando(false)} />}
     </section>
   );

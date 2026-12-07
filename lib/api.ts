@@ -574,6 +574,15 @@ export interface DiaCalendario {
   hechos: PedidoDistribuidor[];
   // entregan siempre ese día de la semana y no tienen un pedido cargado ese día
   habituales: { id: string; nombre: string }[];
+  // una nota por distribuidora en ese día (ej. un feriado: "no viene, pasa el martes")
+  notas: NotaDelDia[];
+}
+
+export interface NotaDelDia {
+  id: string;
+  distribuidorId: string;
+  distribuidor: { id: string; nombre: string };
+  texto: string;
 }
 
 export interface CalendarioEntregas {
@@ -610,6 +619,12 @@ export const pedidosDistribuidor = {
     request<PedidoDistribuidor>('/pedidos-distribuidor', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: string, data: PedidoDistribuidorInput) =>
     request<PedidoDistribuidor>(`/pedidos-distribuidor/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  // texto vacío borra la nota de ese día
+  setNotaDelDia: (data: { distribuidorId: string; fecha: string; texto: string }) =>
+    request<{ nota: NotaDelDia | null }>('/pedidos-distribuidor/notas-del-dia', { method: 'PUT', body: JSON.stringify(data) }),
+  // cambia solo el día que llega; notaEnDiaAnterior queda anotada en el día que tenía
+  mover: (id: string, data: { fechaEntrega: string; notaEnDiaAnterior?: string }) =>
+    request<PedidoDistribuidor>(`/pedidos-distribuidor/${id}/mover`, { method: 'POST', body: JSON.stringify(data) }),
   recibir: (id: string, facturaId?: string) =>
     request<PedidoDistribuidor>(`/pedidos-distribuidor/${id}/recibir`, { method: 'POST', body: JSON.stringify({ facturaId }) }),
   cancelar: (id: string) => request<PedidoDistribuidor>(`/pedidos-distribuidor/${id}/cancelar`, { method: 'POST' }),
