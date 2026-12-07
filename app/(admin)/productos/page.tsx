@@ -31,6 +31,16 @@ const FILA =
 // (solo números, largo), se busca por código, así funciona también con el lector
 const esCodigo = (s: string) => /^\d{6,}$/.test(s);
 
+// Todos / Activos / Desactivados: los desactivados (sin stock en la tienda) se filtran para
+// encontrarlos y activarlos desde el interruptor de la fila
+type Estado = 'todos' | 'activos' | 'desactivados';
+const ESTADOS: { value: Estado; label: string }[] = [
+  { value: 'todos', label: 'Todos' },
+  { value: 'activos', label: 'Activos' },
+  { value: 'desactivados', label: 'Desactivados' },
+];
+const FILTRO_ESTADO: Record<Estado, boolean | undefined> = { todos: undefined, activos: true, desactivados: false };
+
 type CampoEditado = 'costo' | 'precio' | 'ganancia';
 type ProductFieldEdit = { product: Product; field: CampoEditado; data: { price?: number; cost?: number | null } };
 
@@ -43,6 +53,7 @@ export default function ProductosPage() {
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [subcategoryId, setSubcategoryId] = useState('');
+  const [estado, setEstado] = useState<Estado>('todos');
   const [page, setPage] = useState(1);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<Product | null>(null);
@@ -77,7 +88,7 @@ export default function ProductosPage() {
 
   // el optimistic update del toggle escribe sobre esta misma key exacta - si se agrega un
   // filtro nuevo al listado, tiene que entrar acá o el toggle deja de encontrar la query
-  const productsKey = ['products', { search, page, categoryId, subcategoryId }];
+  const productsKey = ['products', { search, page, categoryId, subcategoryId, estado }];
 
   const { data, isLoading } = useQuery({
     queryKey: productsKey,
@@ -86,7 +97,7 @@ export default function ProductosPage() {
         const p = await products.getByBarcode(search);
         return { data: p ? [p] : [], meta: { total: p ? 1 : 0, page: 1, limit: LIMIT, totalPages: 1 } };
       }
-      return products.getAll({ search: search || undefined, page, limit: LIMIT, ...productFilter });
+      return products.getAll({ search: search || undefined, page, limit: LIMIT, ...productFilter, isActive: FILTRO_ESTADO[estado] });
     },
   });
 
@@ -128,6 +139,12 @@ export default function ProductosPage() {
       }
       toast.show(err.message ?? 'No se pudo cambiar el estado', 'error');
     },
+    // con el filtro de Activos/Desactivados el producto sale de la lista al recargar: que se sepa por qué
+    onSuccess: (_r, id) => {
+      if (estado === 'todos') return;
+      const p = data?.data.find((x) => x.id === id);
+      if (p) toast.show(`"${p.title}" ${estado === 'desactivados' ? 'activado' : 'desactivado'}`);
+    },
     onSettled: () => qc.invalidateQueries({ queryKey: ['products'] }),
   });
 
@@ -154,7 +171,7 @@ export default function ProductosPage() {
     <>
       <PageHeader
         title="Productos"
-        subtitle={data ? `${total.toLocaleString('es-AR')} productos` : undefined}
+        subtitle={data ? `${total.toLocaleString('es-AR')} productos${estado === 'todos' ? '' : ` ${estado}`}` : undefined}
         actions={
           <Link href="/productos/nuevo" className={buttonClasses('primary', 'md')}>
             <Plus size={18} weight="bold" />
@@ -182,6 +199,21 @@ export default function ProductosPage() {
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </select>
+        <div role="group" aria-label="Estado" className="flex rounded-xl border-[1.5px] border-kr-line bg-white p-0.5">
+          {ESTADOS.map((e) => (
+            <button
+              key={e.value}
+              type="button"
+              aria-pressed={estado === e.value}
+              onClick={() => { setEstado(e.value); setPage(1); }}
+              className={`min-h-10 rounded-[10px] px-3 text-sm font-extrabold transition-colors ${
+                estado === e.value ? 'bg-kr-navy text-white' : 'text-kr-navy hover:bg-kr-paper'
+              }`}
+            >
+              {e.label}
+            </button>
+          ))}
+        </div>
         {subcategories.length > 0 && (
           <select
             aria-label="Subcategoría"
@@ -196,8 +228,8 @@ export default function ProductosPage() {
           </select>
         )}
       </div>
-      {esCodigo(search) && (categoryId || subcategoryId) && (
-        <p className="-mt-2 text-xs font-bold text-kr-muted">Buscando por código de barras: el filtro de categoría no se aplica.</p>
+      {esCodigo(search) && (categoryId || subcategoryId || estado !== 'todos') && (
+        <p className="-mt-2 text-xs font-bold text-kr-muted">Buscando por código de barras: los filtros de categoría y estado no se aplican.</p>
       )}
 
       {/* sin overflow-hidden: el menú de "más acciones" de las últimas filas tiene que poder asomar */}
@@ -217,7 +249,11 @@ export default function ProductosPage() {
           </div>
         ) : !data || data.data.length === 0 ? (
           <p className="px-4 py-12 text-center text-sm font-bold text-kr-muted">
-            {search ? `No hay productos que coincidan con "${search}".` : 'No hay productos para mostrar.'}
+            {search
+              ? `No hay productos${estado === 'todos' ? '' : ` ${estado}`} que coincidan con "${search}".`
+              : estado === 'desactivados'
+                ? 'No hay productos desactivados.'
+                : 'No hay productos para mostrar.'}
           </p>
         ) : (
           <ul>
