@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { CalendarDots, CaretRight, Plus, Truck } from '@phosphor-icons/react';
+import { CalendarDots, CaretRight, ListChecks, Plus, Truck } from '@phosphor-icons/react';
 import { DIA_CORTO, ORDEN_SEMANA } from '@/components/distribuidoras/calendarioUtils';
-import { distribuidores } from '@/lib/api';
+import { distribuidores, faltantes } from '@/lib/api';
 import { money } from '@/lib/format';
 import PageHeader from '@/components/ui/PageHeader';
 import SearchInput from '@/components/ui/SearchInput';
@@ -17,6 +17,8 @@ const FILA = 'grid items-center gap-x-3 gap-y-1 px-3 py-3 grid-cols-[minmax(0,1f
 export default function DistribuidorasPage() {
   const [search, setSearch] = useState('');
   const { data, isLoading } = useQuery({ queryKey: ['distribuidores'], queryFn: distribuidores.getAll });
+  const { data: listaFaltantes } = useQuery({ queryKey: ['faltantes'], queryFn: faltantes.getAll });
+  const faltantesCount = listaFaltantes?.length ?? 0;
 
   const lista = (data ?? []).filter((d) => d.nombre.toLowerCase().includes(search.trim().toLowerCase()));
 
@@ -27,6 +29,10 @@ export default function DistribuidorasPage() {
         subtitle={data ? `${data.length} distribuidoras` : undefined}
         actions={
           <>
+            <Link href="/distribuidoras/faltantes" className={buttonClasses('secondary', 'md')}>
+              <ListChecks size={18} weight="bold" />
+              Faltantes{faltantesCount ? ` · ${faltantesCount}` : ''}
+            </Link>
             <Link href="/distribuidoras/calendario" className={buttonClasses('secondary', 'md')}>
               <CalendarDots size={18} weight="bold" />
               Calendario de entregas

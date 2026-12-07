@@ -634,6 +634,34 @@ export const pedidosDistribuidor = {
   delete: (id: string) => request<void>(`/pedidos-distribuidor/${id}`, { method: 'DELETE' }),
 };
 
+// productos que se desactivaron (se terminaron) y hay que volver a pedir: el server los anota
+// solo al desactivar un producto desde cualquier lado y los saca al volver a activarlo
+export type FaltanteEstado = 'PENDIENTE' | 'PEDIDO';
+
+export interface Faltante {
+  id: string;
+  productId: string;
+  product: { id: string; title: string; barcode: string | null; imageUrl: string; isActive: boolean };
+  // la de la última factura confirmada donde aparece; null = nunca entró por factura
+  distribuidorId: string | null;
+  distribuidor: { id: string; nombre: string } | null;
+  // propuesta: lo que se compró en esa última factura
+  cantidad: number | null;
+  estado: FaltanteEstado;
+  createdAt: string;
+}
+
+export const faltantes = {
+  getAll: () => request<Faltante[]>('/faltantes'),
+  // distribuidorId/cantidad null = sin distribuidora / sin cantidad
+  update: (id: string, data: { distribuidorId?: string | null; cantidad?: number | null }) =>
+    request<Faltante>(`/faltantes/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  // quitar a mano: el producto sigue desactivado
+  delete: (id: string) => request<void>(`/faltantes/${id}`, { method: 'DELETE' }),
+  // una vez al empezar: anota los productos que ya estaban desactivados
+  cargarDesactivados: () => request<{ creados: number }>('/faltantes/cargar-desactivados', { method: 'POST' }),
+};
+
 // feriado: nacional (incluye los trasladados y los que se agregan por decreto); no_laborable:
 // puentes turísticos y Jueves Santo; fecha_especial: Día de la Madre, del Niño, etc.
 export type TipoDiaEspecial = 'feriado' | 'no_laborable' | 'fecha_especial';
