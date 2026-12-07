@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { conVolver, volverA, volverValido } from '@/lib/volver';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -29,7 +30,17 @@ import {
 type Accion = 'cancelar' | 'eliminar' | null;
 
 export default function PedidoDistribuidorPage() {
+  return (
+    <Suspense>
+      <PedidoDistribuidor />
+    </Suspense>
+  );
+}
+
+function PedidoDistribuidor() {
   const { id, pedidoId } = useParams() as { id: string; pedidoId: string };
+  // si se abrió desde Ventas o el calendario, "volver" (y eliminar) regresan ahí
+  const volver = useSearchParams().get('volver');
   const router = useRouter();
   const qc = useQueryClient();
   const toast = useToast();
@@ -58,7 +69,7 @@ export default function PedidoDistribuidorPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['pedidos-distribuidor'] });
       toast.show('Pedido eliminado');
-      router.push(`/distribuidoras/${id}`);
+      router.push(volverValido(volver) ?? `/distribuidoras/${id}`);
     },
     onError: (err: any) => setErrorAccion(err.message ?? 'No se pudo eliminar el pedido'),
   });
@@ -82,7 +93,7 @@ export default function PedidoDistribuidorPage() {
     return (
       <p className="rounded-2xl border border-kr-line bg-white px-4 py-10 text-center text-sm font-bold text-kr-muted">
         No se pudo cargar el pedido{error ? `: ${(error as Error).message}` : '.'}{' '}
-        <Link href={`/distribuidoras/${id}`} className="text-kr-blue underline">Volver</Link>
+        <Link href={volverValido(volver) ?? `/distribuidoras/${id}`} className="text-kr-blue underline">Volver</Link>
       </p>
     );
   }
@@ -103,14 +114,14 @@ export default function PedidoDistribuidorPage() {
   return (
     <>
       <PageHeader
-        back={{ href: `/distribuidoras/${id}`, label: pedido.distribuidor.nombre }}
+        back={volverA(volver, { href: `/distribuidoras/${id}`, label: pedido.distribuidor.nombre })}
         title={`Pedido a ${pedido.distribuidor.nombre}`}
         badges={<Chip tone={PEDIDO_DISTRIBUIDOR_TONE[pedido.estado]}>{PEDIDO_DISTRIBUIDOR_LABEL[pedido.estado]}</Chip>}
         subtitle={cuando}
         actions={
           pendiente ? (
             <>
-              <Link href={`/distribuidoras/${id}/pedidos/${pedidoId}/editar`} className={buttonClasses('secondary', 'md')}>
+              <Link href={conVolver(`/distribuidoras/${id}/pedidos/${pedidoId}/editar`, volver)} className={buttonClasses('secondary', 'md')}>
                 <PencilSimple size={18} weight="bold" />
                 Editar
               </Link>

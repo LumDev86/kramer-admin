@@ -7,6 +7,7 @@ import { CalendarDots, CheckCircle, Plus, Truck, Warning } from '@phosphor-icons
 import { pedidosDistribuidor, PedidoDistribuidor } from '@/lib/api';
 import Modal from '@/components/ui/Modal';
 import { buttonClasses } from '@/components/ui/Button';
+import { conVolver } from '@/lib/volver';
 import EntregasDelDia from '@/components/distribuidoras/EntregasDelDia';
 import RecibirPedidoModal from '@/components/distribuidoras/RecibirPedidoModal';
 import CargarPedidoModal from '@/components/distribuidoras/CargarPedidoModal';
@@ -84,7 +85,7 @@ export default function EntregasSemana({ onModalChange }: Props) {
           <Plus size={16} weight="bold" />
           Cargar pedido
         </button>
-        <Link href="/distribuidoras/calendario" className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-extrabold text-kr-blue hover:underline">
+        <Link href={conVolver('/distribuidoras/calendario', '/ventas')} className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-extrabold text-kr-blue hover:underline">
           <CalendarDots size={16} weight="bold" />
           Ver calendario
         </Link>

@@ -1,10 +1,12 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { ArrowBendUpRight, CheckCircle, NotePencil, PaperPlaneTilt, Truck } from '@phosphor-icons/react';
 import type { NotaDelDia, PedidoDistribuidor } from '@/lib/api';
 import Chip from '@/components/ui/Chip';
 import { buttonClasses } from '@/components/ui/Button';
+import { conVolver } from '@/lib/volver';
 import {
   PEDIDO_DISTRIBUIDOR_LABEL,
   PEDIDO_DISTRIBUIDOR_TONE,
@@ -30,6 +32,8 @@ interface Props {
   // sin estos, no se muestran los botones "Nota" / "Pasar a otro día"
   onNota?: (distribuidor: { id: string; nombre: string }, texto?: string) => void;
   onMover?: (pedido: PedidoDistribuidor) => void;
+  // a dónde vuelven las pantallas que se abren desde acá (por defecto, la ruta actual)
+  origen?: string;
   // atrasados: muestra para qué día era cada pedido
   mostrarFecha?: boolean;
   vacio?: string;
@@ -68,9 +72,13 @@ export default function EntregasDelDia({
   notas = [],
   onNota,
   onMover,
+  origen,
   mostrarFecha,
   vacio,
 }: Props) {
+  // los links llevan de dónde se viene (Ventas o el calendario), para que "volver" regrese acá
+  const ruta = usePathname();
+  const aqui = origen ?? ruta;
   const notaDe = new Map(notas.map((n) => [n.distribuidorId, n.texto]));
   const enLaLista = new Set([...pedidos.map((p) => p.distribuidorId), ...habituales.map((h) => h.id)]);
   // notas de distribuidoras que ese día no figuran (ej. el pedido se pasó a otro día)
@@ -137,7 +145,7 @@ export default function EntregasDelDia({
                 Nota
               </button>
             )}
-            <Link href={pedidoHref(p.distribuidorId, p.id)} className={buttonClasses('ghost', 'sm')}>
+            <Link href={conVolver(pedidoHref(p.distribuidorId, p.id), aqui)} className={buttonClasses('ghost', 'sm')}>
               Ver pedido
             </Link>
           </div>
@@ -161,7 +169,7 @@ export default function EntregasDelDia({
           {((onNota && !notaDe.has(d.id)) || fecha) && (
             <div className="flex flex-wrap gap-2 pl-[30px]">
               {fecha && (
-                <Link href={nuevoPedidoHref(d.id, fecha)} className={buttonClasses('secondary', 'sm')}>
+                <Link href={conVolver(nuevoPedidoHref(d.id, fecha), aqui)} className={buttonClasses('secondary', 'sm')}>
                   Cargar pedido
                 </Link>
               )}
@@ -195,7 +203,7 @@ export default function EntregasDelDia({
               {p.estado === 'RECIBIDO' ? 'Ya llegó' : `Llega ${etiquetaDia(fechaDePedido(p), hoy) === 'Mañana' ? 'mañana' : `el ${fechaLargaDia(fechaDePedido(p))}`}`}
             </span>
           </span>
-          <Link href={pedidoHref(p.distribuidorId, p.id)} className={buttonClasses('ghost', 'sm')}>
+          <Link href={conVolver(pedidoHref(p.distribuidorId, p.id), aqui)} className={buttonClasses('ghost', 'sm')}>
             Ver pedido
           </Link>
         </li>

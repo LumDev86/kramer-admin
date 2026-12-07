@@ -12,6 +12,7 @@ import ProductSearchModal from '@/components/ui/ProductSearchModal';
 import { buttonClasses } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 import FechasDelPedido from '@/components/distribuidoras/FechasDelPedido';
+import { conVolver } from '@/lib/volver';
 import {
   diaQueSePidio,
   fechaDePedido,
@@ -26,6 +27,8 @@ interface Props {
   pedido?: PedidoDistribuidor;
   // ?fecha= del calendario: el día que se tocó
   fechaInicial?: string;
+  // ?volver= de donde empezó el flujo (Ventas, el calendario): el pedido guardado lo conserva
+  volver?: string | null;
 }
 
 interface Linea {
@@ -37,7 +40,7 @@ interface Linea {
 
 // un solo formulario para cargar y editar un pedido a una distribuidora: qué día se hizo y qué
 // día llega (lo obligatorio) y, si se quiere, qué productos (del catálogo) y una nota libre
-export default function PedidoDistribuidorForm({ distribuidor, pedido, fechaInicial }: Props) {
+export default function PedidoDistribuidorForm({ distribuidor, pedido, fechaInicial, volver }: Props) {
   const router = useRouter();
   const qc = useQueryClient();
   const toast = useToast();
@@ -103,7 +106,7 @@ export default function PedidoDistribuidorForm({ distribuidor, pedido, fechaInic
         : await pedidosDistribuidor.create({ ...data, distribuidorId: distribuidor.id });
       qc.invalidateQueries({ queryKey: ['pedidos-distribuidor'] });
       toast.show(isEdit ? 'Cambios guardados' : `Pedido cargado: llega el ${fechaLargaDia(fecha)}`);
-      router.push(pedidoHref(distribuidor.id, guardado.id));
+      router.push(conVolver(pedidoHref(distribuidor.id, guardado.id), volver));
     } catch (err: any) {
       setError(err.message ?? 'No se pudo guardar el pedido');
     } finally {

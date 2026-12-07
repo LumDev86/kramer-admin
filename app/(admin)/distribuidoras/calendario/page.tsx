@@ -1,7 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
+import { conVolver, volverA } from '@/lib/volver';
 import { CaretLeft, CaretRight, Plus, Warning } from '@phosphor-icons/react';
 import { pedidosDistribuidor, PedidoDistribuidor } from '@/lib/api';
 import PageHeader from '@/components/ui/PageHeader';
@@ -63,7 +65,19 @@ const ETIQUETA: Record<string, string> = {
   nota: 'bg-kr-yellow-soft text-kr-navy',
 } satisfies Record<Tipo, string>;
 
+// useSearchParams (para ?volver=) necesita Suspense en una página que se prerenderiza
 export default function CalendarioDistribuidorasPage() {
+  return (
+    <Suspense>
+      <Calendario />
+    </Suspense>
+  );
+}
+
+function Calendario() {
+  const volver = useSearchParams().get('volver');
+  // lo que se abre desde acá vuelve al calendario, que a su vez sigue sabiendo a dónde volver
+  const origen = conVolver('/distribuidoras/calendario', volver);
   const hoy = hoyISO();
   const [mes, setMes] = useState(primeroDelMes(hoy));
   const [seleccionado, setSeleccionado] = useState(hoy);
@@ -100,7 +114,7 @@ export default function CalendarioDistribuidorasPage() {
   return (
     <>
       <PageHeader
-        back={{ href: '/distribuidoras', label: 'Distribuidoras' }}
+        back={volverA(volver, { href: '/distribuidoras', label: 'Distribuidoras' })}
         title="Calendario de entregas"
         subtitle="Qué día le hiciste el pedido a cada distribuidora, qué día llega, las entregas habituales y los feriados."
       />
@@ -111,7 +125,7 @@ export default function CalendarioDistribuidorasPage() {
             <Warning size={20} weight="fill" className="text-kr-orange-dark" />
             {atrasados.length === 1 ? 'Un pedido' : `${atrasados.length} pedidos`} sin marcar como recibido
           </p>
-          <EntregasDelDia pedidos={atrasados} hoy={hoy} onRecibir={setARecibir} onMover={setAMover} mostrarFecha />
+          <EntregasDelDia pedidos={atrasados} hoy={hoy} onRecibir={setARecibir} onMover={setAMover} origen={origen} mostrarFecha />
         </section>
       )}
 
@@ -261,6 +275,7 @@ export default function CalendarioDistribuidorasPage() {
               notas={dia?.notas}
               onNota={(distribuidor, texto) => setANotar({ distribuidor, fecha: seleccionado, texto })}
               onMover={setAMover}
+              origen={origen}
               vacio="Ese día no llega ninguna distribuidora."
             />
           )}
@@ -276,7 +291,7 @@ export default function CalendarioDistribuidorasPage() {
       {aRecibir && <RecibirPedidoModal pedido={aRecibir} onClose={() => setARecibir(null)} />}
       {aNotar && <NotaDelDiaModal {...aNotar} onClose={() => setANotar(null)} />}
       {aMover && <MoverPedidoModal pedido={aMover} onClose={() => setAMover(null)} />}
-      {cargando && <CargarPedidoModal fechaEntregaInicial={seleccionado} onClose={() => setCargando(false)} />}
+      {cargando && <CargarPedidoModal fechaEntregaInicial={seleccionado} origen={origen} onClose={() => setCargando(false)} />}
     </>
   );
 }

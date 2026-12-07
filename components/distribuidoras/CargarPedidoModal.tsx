@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { conVolver } from '@/lib/volver';
 import { distribuidores, pedidosDistribuidor } from '@/lib/api';
 import Modal from '@/components/ui/Modal';
 import Field, { inputClasses } from '@/components/ui/Field';
@@ -14,15 +16,20 @@ import { fechaLargaDia, hoyISO, nuevoPedidoHref, proximasFechasDeEntrega } from 
 interface Props {
   // el día que se tocó en el calendario, si se abrió desde ahí
   fechaEntregaInicial?: string;
+  // a dónde vuelve "Con productos…" (por defecto, la ruta actual)
+  origen?: string;
   onClose: () => void;
 }
 
 // Carga rápida de un pedido a una distribuidora sin salir de Ventas ni del calendario: solo la
 // distribuidora y las dos fechas (los productos son opcionales y se suman desde el formulario completo).
-export default function CargarPedidoModal({ fechaEntregaInicial, onClose }: Props) {
+export default function CargarPedidoModal({ fechaEntregaInicial, origen, onClose }: Props) {
   const qc = useQueryClient();
   const toast = useToast();
   const hoy = hoyISO();
+  // "Con productos…" lleva de dónde se abrió (Ventas o el calendario), para volver ahí
+  const ruta = usePathname();
+  const aqui = origen ?? ruta;
 
   const { data: todas, isLoading } = useQuery({ queryKey: ['distribuidores'], queryFn: distribuidores.getAll });
 
@@ -70,7 +77,7 @@ export default function CargarPedidoModal({ fechaEntregaInicial, onClose }: Prop
       footer={
         <>
           {distribuidorId ? (
-            <Link href={nuevoPedidoHref(distribuidorId, fechaEntrega || undefined)} className={buttonClasses('ghost', 'md')}>
+            <Link href={conVolver(nuevoPedidoHref(distribuidorId, fechaEntrega || undefined), aqui)} className={buttonClasses('ghost', 'md')}>
               Con productos…
             </Link>
           ) : (
