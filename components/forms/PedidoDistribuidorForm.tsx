@@ -29,9 +29,11 @@ interface Props {
   fechaInicial?: string;
   // ?volver= de donde empezó el flujo (Ventas, el calendario): el pedido guardado lo conserva
   volver?: string | null;
+  // "Armar pedido" desde los faltantes: arranca con esos productos y cantidades
+  lineasIniciales?: Linea[];
 }
 
-interface Linea {
+export interface Linea {
   productId: string;
   title: string;
   imageUrl: string;
@@ -40,7 +42,7 @@ interface Linea {
 
 // un solo formulario para cargar y editar un pedido a una distribuidora: qué día se hizo y qué
 // día llega (lo obligatorio) y, si se quiere, qué productos (del catálogo) y una nota libre
-export default function PedidoDistribuidorForm({ distribuidor, pedido, fechaInicial, volver }: Props) {
+export default function PedidoDistribuidorForm({ distribuidor, pedido, fechaInicial, volver, lineasIniciales }: Props) {
   const router = useRouter();
   const qc = useQueryClient();
   const toast = useToast();
@@ -57,7 +59,7 @@ export default function PedidoDistribuidorForm({ distribuidor, pedido, fechaInic
       title: i.product?.title ?? i.nombre,
       imageUrl: i.product?.imageUrl ?? '',
       cantidad: String(i.cantidad),
-    })).filter((l) => l.productId) ?? []
+    })).filter((l) => l.productId) ?? lineasIniciales ?? []
   );
   const [nota, setNota] = useState(pedido?.nota ?? '');
   const [buscando, setBuscando] = useState(false);
@@ -105,6 +107,8 @@ export default function PedidoDistribuidorForm({ distribuidor, pedido, fechaInic
         ? await pedidosDistribuidor.update(pedido.id, data)
         : await pedidosDistribuidor.create({ ...data, distribuidorId: distribuidor.id });
       qc.invalidateQueries({ queryKey: ['pedidos-distribuidor'] });
+      // los faltantes que entraron (o salieron) del pedido cambian de estado en el server
+      qc.invalidateQueries({ queryKey: ['faltantes'] });
       toast.show(isEdit ? 'Cambios guardados' : `Pedido cargado: llega el ${fechaLargaDia(fecha)}`);
       router.push(conVolver(pedidoHref(distribuidor.id, guardado.id), volver));
     } catch (err: any) {

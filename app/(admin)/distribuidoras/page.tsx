@@ -17,8 +17,9 @@ const FILA = 'grid items-center gap-x-3 gap-y-1 px-3 py-3 grid-cols-[minmax(0,1f
 export default function DistribuidorasPage() {
   const [search, setSearch] = useState('');
   const { data, isLoading } = useQuery({ queryKey: ['distribuidores'], queryFn: distribuidores.getAll });
-  const { data: listaFaltantes } = useQuery({ queryKey: ['faltantes'], queryFn: faltantes.getAll });
-  const faltantesCount = listaFaltantes?.length ?? 0;
+  const { data: listaFaltantes } = useQuery({ queryKey: ['faltantes'], queryFn: () => faltantes.getAll() });
+  // los que falta pedir (los ya pedidos no suman)
+  const faltantesCount = listaFaltantes?.filter((f) => f.estado === 'PENDIENTE').length ?? 0;
 
   const lista = (data ?? []).filter((d) => d.nombre.toLowerCase().includes(search.trim().toLowerCase()));
 

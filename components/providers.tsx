@@ -17,6 +17,9 @@ function crearQueryClient() {
   queryClient.setQueryDefaults(['category'],       { staleTime: 10 * MINUTO });
   queryClient.setQueryDefaults(['banners'],        { staleTime: 10 * MINUTO });
   queryClient.setQueryDefaults(['banner'],         { staleTime: 10 * MINUTO });
+  // los cambia el server solo al activar/desactivar un producto desde cualquier pantalla o al
+  // cambiar un pedido a distribuidora: siempre frescos al abrir la lista
+  queryClient.setQueryDefaults(['faltantes'],      { staleTime: 0 });
 
   return queryClient;
 }

@@ -627,8 +627,9 @@ export const pedidosDistribuidor = {
   // cambia solo el día que llega; notaEnDiaAnterior queda anotada en el día que tenía
   mover: (id: string, data: { fechaEntrega: string; notaEnDiaAnterior?: string }) =>
     request<PedidoDistribuidor>(`/pedidos-distribuidor/${id}/mover`, { method: 'POST', body: JSON.stringify(data) }),
-  recibir: (id: string, facturaId?: string) =>
-    request<PedidoDistribuidor>(`/pedidos-distribuidor/${id}/recibir`, { method: 'POST', body: JSON.stringify({ facturaId }) }),
+  // activar: productos del pedido que vinieron y se vuelven a activar en la tienda (salen de faltantes)
+  recibir: (id: string, facturaId?: string, activar: string[] = []) =>
+    request<PedidoDistribuidor>(`/pedidos-distribuidor/${id}/recibir`, { method: 'POST', body: JSON.stringify({ facturaId, activar }) }),
   cancelar: (id: string) => request<PedidoDistribuidor>(`/pedidos-distribuidor/${id}/cancelar`, { method: 'POST' }),
   reabrir: (id: string) => request<PedidoDistribuidor>(`/pedidos-distribuidor/${id}/reabrir`, { method: 'POST' }),
   delete: (id: string) => request<void>(`/pedidos-distribuidor/${id}`, { method: 'DELETE' }),
@@ -647,12 +648,17 @@ export interface Faltante {
   distribuidor: { id: string; nombre: string } | null;
   // propuesta: lo que se compró en esa última factura
   cantidad: number | null;
+  // PEDIDO = está en un pedido pendiente a una distribuidora (el server lo recalcula solo)
   estado: FaltanteEstado;
+  // ese pedido pendiente (solo en el listado)
+  pedido?: { id: string; distribuidorId: string; fechaEntrega: string } | null;
   createdAt: string;
 }
 
 export const faltantes = {
-  getAll: () => request<Faltante[]>('/faltantes'),
+  // con distribuidorId, solo los de esa distribuidora (pestaña de su ficha)
+  getAll: (distribuidorId?: string) =>
+    request<Faltante[]>(distribuidorId ? `/faltantes?distribuidorId=${encodeURIComponent(distribuidorId)}` : '/faltantes'),
   // distribuidorId/cantidad null = sin distribuidora / sin cantidad
   update: (id: string, data: { distribuidorId?: string | null; cantidad?: number | null }) =>
     request<Faltante>(`/faltantes/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),

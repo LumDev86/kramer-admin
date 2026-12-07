@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { CalendarPlus, CaretRight, Camera, NotePencil, SpinnerGap, Warning } from '@phosphor-icons/react';
-import { distribuidores, facturas, pedidosDistribuidor, Factura } from '@/lib/api';
+import { distribuidores, facturas, faltantes, pedidosDistribuidor, Factura } from '@/lib/api';
+import FaltantesDistribuidora from '@/components/faltantes/FaltantesDistribuidora';
 import { money } from '@/lib/format';
 import PageHeader from '@/components/ui/PageHeader';
 import Segmented from '@/components/ui/Segmented';
@@ -23,15 +24,26 @@ import { FACTURA_STATUS_LABEL, FACTURA_STATUS_TONE, facturaHref, fechaCorta, fec
 import { haceCuanto, minutosDesde } from '@/components/pedidos/pedidoUtils';
 import { useF10 } from '@/lib/useF10';
 
-type Tab = 'facturas' | 'pedidos' | 'productos';
+type Tab = 'facturas' | 'pedidos' | 'faltantes' | 'productos';
+const TABS: Tab[] = ['facturas', 'pedidos', 'faltantes', 'productos'];
 
+// envuelta en Suspense: lee ?tab= (los faltantes linkean a /distribuidoras/<id>?tab=faltantes)
 export default function DistribuidoraDetallePage() {
+  return (
+    <Suspense>
+      <DistribuidoraDetalle />
+    </Suspense>
+  );
+}
+
+function DistribuidoraDetalle() {
   const { id } = useParams() as { id: string };
   const router = useRouter();
   const qc = useQueryClient();
   const toast = useToast();
+  const tabInicial = useSearchParams().get('tab') as Tab | null;
 
-  const [tab, setTab] = useState<Tab>('facturas');
+  const [tab, setTab] = useState<Tab>(tabInicial && TABS.includes(tabInicial) ? tabInicial : 'facturas');
   const [showAumento, setShowAumento] = useState(false);
   const [showSuelto, setShowSuelto] = useState(false);
 
@@ -53,6 +65,13 @@ export default function DistribuidoraDetallePage() {
     queryKey: ['pedidos-distribuidor', { distribuidorId: id, estado: 'PENDIENTE' }],
     queryFn: () => pedidosDistribuidor.getAll({ distribuidorId: id, estado: 'PENDIENTE', limit: 1 }),
   });
+
+  // el número de "Faltantes" son los que falta pedir (los ya pedidos no suman)
+  const { data: susFaltantes } = useQuery({
+    queryKey: ['faltantes', id],
+    queryFn: () => faltantes.getAll(id),
+  });
+  const faltantesPorPedir = susFaltantes?.filter((f) => f.estado === 'PENDIENTE').length;
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['distribuidor', id] });
@@ -195,6 +214,7 @@ export default function DistribuidoraDetallePage() {
         options={[
           { value: 'facturas', label: 'Facturas', count: historial.length },
           { value: 'pedidos', label: 'Pedidos', count: pedidosPendientes?.meta.total || undefined },
+          { value: 'faltantes', label: 'Faltantes', count: faltantesPorPedir || undefined },
           { value: 'productos', label: 'Productos', count: productos?.length },
         ]}
       />
@@ -202,6 +222,8 @@ export default function DistribuidoraDetallePage() {
       {tab === 'facturas' && <HistorialFacturas distribuidorId={id} facturas={historial} />}
 
       {tab === 'pedidos' && <PedidosDistribuidora distribuidorId={id} />}
+
+      {tab === 'faltantes' && <FaltantesDistribuidora distribuidorId={id} />}
 
       {tab === 'productos' && <ProductosDistribuidora distribuidorId={id} onAplicarAumento={() => setShowAumento(true)} />}
 

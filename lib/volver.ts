@@ -16,6 +16,8 @@ const etiquetaVolver = (v: string): string => {
   const ruta = v.split('?')[0];
   if (ruta === '/ventas') return 'Ventas';
   if (ruta === '/distribuidoras/calendario') return 'Calendario de entregas';
+  if (ruta === '/distribuidoras/faltantes') return 'Faltantes';
+  if (/^\/distribuidoras\/[^/]+$/.test(ruta) && v.includes('tab=faltantes')) return 'Faltantes';
   if (/^\/distribuidoras\/[^/]+\/pedidos\/[^/]+$/.test(ruta)) return 'Pedido';
   if (/^\/distribuidoras\/[^/]+$/.test(ruta)) return 'Distribuidora';
   if (ruta === '/distribuidoras') return 'Distribuidoras';
