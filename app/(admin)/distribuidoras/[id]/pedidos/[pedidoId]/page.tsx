@@ -16,6 +16,8 @@ import ConfirmModal from '@/components/ui/ConfirmModal';
 import { buttonClasses } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 import RecibirPedidoModal from '@/components/distribuidoras/RecibirPedidoModal';
+import EnviarWhatsapp from '@/components/distribuidoras/EnviarWhatsapp';
+import { mensajeDePedido } from '@/components/distribuidoras/mensajeWhatsapp';
 import { FACTURA_STATUS_LABEL, FACTURA_STATUS_TONE, facturaHref, fechaCorta } from '@/components/distribuidoras/facturaUtils';
 import {
   PEDIDO_DISTRIBUIDOR_LABEL,
@@ -121,6 +123,18 @@ function PedidoDistribuidor() {
         actions={
           pendiente ? (
             <>
+              {(pedido.items.length > 0 || pedido.nota) && (
+                <EnviarWhatsapp
+                  distribuidorId={id}
+                  telefono={pedido.distribuidor.telefono}
+                  mensaje={mensajeDePedido({
+                    distribuidora: pedido.distribuidor.nombre,
+                    lineas: pedido.items.map((i) => ({ nombre: i.product?.title ?? i.nombre, cantidad: i.cantidad })),
+                    fechaEntrega: fecha,
+                    nota: pedido.nota,
+                  })}
+                />
+              )}
               <Link href={conVolver(`/distribuidoras/${id}/pedidos/${pedidoId}/editar`, volver)} className={buttonClasses('secondary', 'md')}>
                 <PencilSimple size={18} weight="bold" />
                 Editar

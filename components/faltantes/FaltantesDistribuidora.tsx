@@ -4,7 +4,9 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { ListChecks, ShoppingCartSimple } from '@phosphor-icons/react';
-import { faltantes } from '@/lib/api';
+import { distribuidores, faltantes } from '@/lib/api';
+import EnviarWhatsapp from '@/components/distribuidoras/EnviarWhatsapp';
+import { mensajeDePedido } from '@/components/distribuidoras/mensajeWhatsapp';
 import SearchInput from '@/components/ui/SearchInput';
 import { buttonClasses } from '@/components/ui/Button';
 import { conVolver } from '@/lib/volver';
@@ -21,6 +23,11 @@ export default function FaltantesDistribuidora({ distribuidorId }: Props) {
   const { data, isLoading, isError } = useQuery({
     queryKey: ['faltantes', distribuidorId],
     queryFn: () => faltantes.getAll(distribuidorId),
+  });
+  // nombre y teléfono para "Mandar lista" (ya está en caché: lo pide la ficha)
+  const { data: distribuidor } = useQuery({
+    queryKey: ['distribuidor', distribuidorId],
+    queryFn: () => distribuidores.getById(distribuidorId),
   });
 
   const aqui = `/distribuidoras/${distribuidorId}?tab=faltantes`;
@@ -77,13 +84,28 @@ export default function FaltantesDistribuidora({ distribuidorId }: Props) {
         'Para pedir',
         porPedir,
         porPedir.length > 0 && (
-          <Link
-            href={conVolver(`/distribuidoras/${distribuidorId}/pedidos/nuevo?faltantes=1`, aqui)}
-            className={buttonClasses('primary', 'sm')}
-          >
-            <ShoppingCartSimple size={16} weight="bold" />
-            Armar pedido ({porPedir.length})
-          </Link>
+          <span className="flex flex-wrap gap-2">
+            {distribuidor && (
+              // la lista tal cual, sin cargar el pedido (para consultar precios o stock antes)
+              <EnviarWhatsapp
+                distribuidorId={distribuidorId}
+                telefono={distribuidor.telefono}
+                size="sm"
+                label="Mandar lista"
+                mensaje={mensajeDePedido({
+                  distribuidora: distribuidor.nombre,
+                  lineas: porPedir.map((f) => ({ nombre: f.product.title, cantidad: f.cantidad })),
+                })}
+              />
+            )}
+            <Link
+              href={conVolver(`/distribuidoras/${distribuidorId}/pedidos/nuevo?faltantes=1`, aqui)}
+              className={buttonClasses('primary', 'sm')}
+            >
+              <ShoppingCartSimple size={16} weight="bold" />
+              Armar pedido ({porPedir.length})
+            </Link>
+          </span>
         )
       )}
       {grupo('Ya pedidos', pedidos, <span className="text-[13px] font-bold text-kr-muted">Salen solos cuando llegan y se activan.</span>)}
