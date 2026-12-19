@@ -9,7 +9,6 @@ import ImageUpload from '@/components/ui/ImageUpload';
 import UnitSelector from '@/components/ui/UnitSelector';
 import CategorySelector from '@/components/ui/CategorySelector';
 import ToggleSwitch from '@/components/ui/ToggleSwitch';
-import ConfirmModal from '@/components/ui/ConfirmModal';
 import Card, { CardTitle } from '@/components/ui/Card';
 import Field, { inputClasses } from '@/components/ui/Field';
 import StickyActionBar from '@/components/ui/StickyActionBar';
@@ -45,9 +44,6 @@ export default function ProductForm({ product }: Props) {
   const [imageSearchLoading, setImageSearchLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [generatingBarcode, setGeneratingBarcode] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
 
   const { data: catsData } = useQuery({
     queryKey: ['categories', { parentId: 'null', limit: 100 }],
@@ -85,22 +81,6 @@ export default function ProductForm({ product }: Props) {
       toast.show(err.message ?? 'Error al guardar', 'error');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!product) return;
-    setDeleting(true);
-    setDeleteError('');
-    try {
-      await products.delete(product.id);
-      qc.invalidateQueries({ queryKey: ['products'] });
-      toast.show(`Se eliminó "${product.title}"`);
-      router.push('/productos');
-    } catch (err: any) {
-      setDeleteError(err.message ?? 'Error al eliminar');
-    } finally {
-      setDeleting(false);
     }
   };
 
@@ -314,11 +294,6 @@ export default function ProductForm({ product }: Props) {
       </div>
 
       <StickyActionBar>
-        {isEdit && (
-          <button type="button" onClick={() => { setConfirmDelete(true); setDeleteError(''); }} className={buttonClasses('danger', 'md')}>
-            Eliminar
-          </button>
-        )}
         <span className="flex-1" />
         <button type="button" onClick={() => router.back()} className={buttonClasses('secondary', 'md', 'hidden sm:inline-flex')}>
           Cancelar
@@ -327,16 +302,6 @@ export default function ProductForm({ product }: Props) {
           {loading ? 'Guardando…' : isEdit ? 'Guardar cambios' : 'Crear producto'}
         </button>
       </StickyActionBar>
-
-      {confirmDelete && product && (
-        <ConfirmModal
-          message={`¿Eliminar "${product.title}"? Esta acción no se puede deshacer.`}
-          loading={deleting}
-          error={deleteError}
-          onConfirm={handleDelete}
-          onCancel={() => setConfirmDelete(false)}
-        />
-      )}
     </form>
   );
 }

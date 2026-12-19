@@ -1,12 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import Image from 'next/image';
-import { CaretLeft, CaretRight, DotsThree, Package, Plus } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight, Package, PencilSimple, Plus } from '@phosphor-icons/react';
 import { products, categories, Product, Category, PaginatedResponse } from '@/lib/api';
-import ConfirmModal from '@/components/ui/ConfirmModal';
 import ToggleSwitch from '@/components/ui/ToggleSwitch';
 import PageHeader from '@/components/ui/PageHeader';
 import SearchInput from '@/components/ui/SearchInput';
@@ -55,9 +54,6 @@ export default function ProductosPage() {
   const [subcategoryId, setSubcategoryId] = useState('');
   const [estado, setEstado] = useState<Estado>('todos');
   const [page, setPage] = useState(1);
-  const [menuId, setMenuId] = useState<string | null>(null);
-  const [toDelete, setToDelete] = useState<Product | null>(null);
-  const [deleteError, setDeleteError] = useState('');
 
   // espera a que se termine de tipear para no pedir una búsqueda por letra
   useEffect(() => {
@@ -98,19 +94,6 @@ export default function ProductosPage() {
         return { data: p ? [p] : [], meta: { total: p ? 1 : 0, page: 1, limit: LIMIT, totalPages: 1 } };
       }
       return products.getAll({ search: search || undefined, page, limit: LIMIT, ...productFilter, isActive: FILTRO_ESTADO[estado] });
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => products.delete(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['products'] });
-      toast.show(`Se eliminó "${toDelete?.title}"`);
-      setToDelete(null);
-      setDeleteError('');
-    },
-    onError: (err: any) => {
-      setDeleteError(err.message ?? 'Error al eliminar');
     },
   });
 
@@ -232,7 +215,6 @@ export default function ProductosPage() {
         <p className="-mt-2 text-xs font-bold text-kr-muted">Buscando por código de barras: los filtros de categoría y estado no se aplican.</p>
       )}
 
-      {/* sin overflow-hidden: el menú de "más acciones" de las últimas filas tiene que poder asomar */}
       <section aria-label="Lista de productos" className="rounded-2xl border border-kr-line bg-white">
         <div className={`${FILA} hidden md:grid rounded-t-2xl border-b border-kr-line bg-kr-paper text-xs font-extrabold uppercase tracking-wide text-kr-muted`}>
           <span className="[grid-area:n]">Producto</span>
@@ -362,13 +344,14 @@ export default function ProductosPage() {
                     />
                   </div>
 
-                  <MenuFila
-                    open={menuId === product.id}
-                    onToggle={() => setMenuId((id) => (id === product.id ? null : product.id))}
-                    onClose={() => setMenuId(null)}
-                    product={product}
-                    onDelete={() => { setMenuId(null); setToDelete(product); setDeleteError(''); }}
-                  />
+                  <Link
+                    href={`/productos/${product.id}/editar`}
+                    aria-label={`Editar ${product.title}`}
+                    title="Editar"
+                    className="flex h-11 w-11 items-center justify-center self-start justify-self-end rounded-xl text-kr-navy [grid-area:x] hover:bg-kr-sand md:self-center"
+                  >
+                    <PencilSimple size={20} weight="bold" />
+                  </Link>
                 </li>
               );
             })}
@@ -402,65 +385,6 @@ export default function ProductosPage() {
         </div>
       )}
 
-      {toDelete && (
-        <ConfirmModal
-          message={`¿Eliminar "${toDelete.title}"? Esta acción no se puede deshacer.`}
-          loading={deleteMutation.isPending}
-          error={deleteError}
-          onConfirm={() => deleteMutation.mutate(toDelete.id)}
-          onCancel={() => { setToDelete(null); setDeleteError(''); }}
-        />
-      )}
     </>
-  );
-}
-
-function MenuFila({ open, onToggle, onClose, product, onDelete }: {
-  open: boolean;
-  onToggle: () => void;
-  onClose: () => void;
-  product: Product;
-  onDelete: () => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  // se cierra tocando afuera o con Escape
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open, onClose]);
-
-  const item = 'min-h-10 whitespace-nowrap rounded-lg px-3 py-2.5 text-left text-sm font-extrabold hover:bg-kr-yellow-soft';
-
-  return (
-    <div ref={ref} className="relative justify-self-end self-start [grid-area:x] md:self-center">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-label={`Más acciones para ${product.title}`}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        className="flex h-11 w-11 items-center justify-center rounded-xl text-kr-navy hover:bg-kr-sand"
-      >
-        <DotsThree size={24} weight="bold" />
-      </button>
-      {open && (
-        <div role="menu" className="absolute right-0 top-[calc(100%+6px)] z-30 flex min-w-[220px] flex-col rounded-xl border-2 border-kr-navy bg-white p-1 shadow-pop animate-fadeIn">
-          <Link role="menuitem" href={`/productos/${product.id}/editar`} className={`${item} text-kr-navy`}>
-            Editar
-          </Link>
-          <button role="menuitem" type="button" onClick={onDelete} className={`${item} text-kr-orange-dark`}>
-            Eliminar
-          </button>
-        </div>
-      )}
-    </div>
   );
 }

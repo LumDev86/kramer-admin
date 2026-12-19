@@ -114,7 +114,6 @@ export const products = {
   create:  (form: FormData) => request<Product>('/products', { method: 'POST', body: form }),
   update:  (id: string, form: FormData) => request<Product>(`/products/${id}`, { method: 'PUT', body: form }),
   toggleActive: (id: string) => request<Product>(`/products/${id}/toggle-active`, { method: 'PATCH' }),
-  delete:  (id: string) => request<void>(`/products/${id}`, { method: 'DELETE' }),
   imageSearch: (query: string) =>
     request<ImageSearchResult[]>(`/products/image-search?q=${encodeURIComponent(query)}`),
   // baja por el server una foto de la búsqueda (la web de origen no deja leerla desde el
