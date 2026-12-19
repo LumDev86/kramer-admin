@@ -6,6 +6,8 @@ import Image from 'next/image';
 import { reportes, cashSessions, TipoPeriodo } from '@/lib/api';
 import { CaretDown, CaretLeft, CaretRight, Printer, TrendDown, TrendUp } from '@phosphor-icons/react';
 import { money, formatDateTime } from '@/lib/format';
+import { comisionPeya } from '@/components/productos/precio';
+import TotalPorCanal from '@/components/ventas/TotalPorCanal';
 import PageHeader from '@/components/ui/PageHeader';
 import Segmented from '@/components/ui/Segmented';
 import Card, { CardTitle } from '@/components/ui/Card';
@@ -135,6 +137,8 @@ export default function ReportesPage() {
   const [tipo, setTipo] = useState<TipoPeriodo>('dia');
   const [fecha, setFecha] = useState(() => new Date());
   const [seccion, setSeccion] = useState<Seccion>('resumen');
+  // ventas y ganancia con o sin lo vendido por PedidosYa
+  const [conPeya, setConPeya] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const cambiarTipo = (nuevo: TipoPeriodo) => {
@@ -154,13 +158,13 @@ export default function ReportesPage() {
   };
 
   const { data, isLoading } = useQuery({
-    queryKey: ['reportes', tipo, toISODate(fecha)],
-    queryFn: () => reportes.getReporte(tipo, toISODate(fecha)),
+    queryKey: ['reportes', tipo, toISODate(fecha), conPeya],
+    queryFn: () => reportes.getReporte(tipo, toISODate(fecha), conPeya),
   });
 
   const { data: breakdown, isLoading: breakdownLoading } = useQuery({
-    queryKey: ['cash-session', 'breakdown', expandedId],
-    queryFn: () => cashSessions.getBreakdown(expandedId!),
+    queryKey: ['cash-session', 'breakdown', expandedId, conPeya],
+    queryFn: () => cashSessions.getBreakdown(expandedId!, conPeya),
     enabled: !!expandedId,
   });
 
@@ -171,6 +175,8 @@ export default function ReportesPage() {
     if (tipo === 'anio') return fecha.getFullYear() === hoy.getFullYear();
     return data ? toISODate(hoy) >= data.periodo.desde && toISODate(hoy) <= data.periodo.hasta : true;
   })();
+
+  const maxCanal = data ? Math.max(...Object.values(data.ventas.byChannel).map((c) => c.total)) : 0;
 
   return (
     <div className="flex flex-col gap-4" id="reporte-imprimible">
@@ -188,7 +194,7 @@ export default function ReportesPage() {
         <div className="min-w-[220px] rounded border border-gray-800 px-4 py-2 text-right">
           <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Reporte de gestión</p>
           <p className="mt-0.5 font-mono text-sm font-bold text-gray-800">{data ? numeroDocumento(data.periodo) : ''}</p>
-          <p className="mt-1 text-xs font-bold text-gray-700">{data ? formatPeriodoLabel(data.periodo) : ''}</p>
+          <p className="mt-1 text-xs font-bold text-gray-700">{data ? formatPeriodoLabel(data.periodo) : ''}{conPeya ? '' : ' · sin PedidosYa'}</p>
           <p className="mt-1 text-[10px] text-gray-400">Emitido {new Date().toLocaleString('es-AR')}</p>
         </div>
       </div>
@@ -219,6 +225,15 @@ export default function ReportesPage() {
             </button>
           )}
         </div>
+        <Segmented<'con' | 'sin'>
+          ariaLabel="Ventas de PedidosYa"
+          value={conPeya ? 'con' : 'sin'}
+          onChange={(v) => setConPeya(v === 'con')}
+          options={[
+            { value: 'con', label: 'Con PedidosYa' },
+            { value: 'sin', label: 'Sin PedidosYa' },
+          ]}
+        />
       </div>
 
       <Segmented<Seccion>
@@ -267,16 +282,32 @@ export default function ReportesPage() {
                     label="En el local"
                     sub={`${data.ventas.byChannel.POS.count} ventas`}
                     value={data.ventas.byChannel.POS.total}
-                    max={Math.max(data.ventas.byChannel.POS.total, data.ventas.byChannel.DELIVERY.total)}
+                    max={maxCanal}
                     color="bg-kr-blue"
                   />
                   <BarRow
                     label="Pedidos web"
                     sub={`${data.ventas.byChannel.DELIVERY.count} pedidos`}
                     value={data.ventas.byChannel.DELIVERY.total}
-                    max={Math.max(data.ventas.byChannel.POS.total, data.ventas.byChannel.DELIVERY.total)}
+                    max={maxCanal}
                     color="bg-kr-orange"
                   />
+                  {conPeya && (
+                    <>
+                      <BarRow
+                        label="PedidosYa"
+                        sub={`${data.ventas.byChannel.PEDIDOSYA.count} ventas`}
+                        value={data.ventas.byChannel.PEDIDOSYA.total}
+                        max={maxCanal}
+                        color="bg-kr-yellow"
+                      />
+                      {data.ventas.byChannel.PEDIDOSYA.total > 0 && (
+                        <p className="text-xs font-bold text-kr-muted">
+                          De eso, {money(comisionPeya(data.ventas.byChannel.PEDIDOSYA.total))} se los queda PedidosYa. La ganancia ya los descuenta.
+                        </p>
+                      )}
+                    </>
+                  )}
                 </div>
               </Card>
               <Card className="print:break-inside-avoid">
@@ -284,12 +315,13 @@ export default function ReportesPage() {
                 <div>
                   {(() => {
                     const m = data.ventas.byMethod;
-                    const max = Math.max(m.CASH, m.TRANSFER, m.CREDIT);
+                    const max = Math.max(m.CASH, m.TRANSFER, m.CREDIT, m.PEDIDOSYA);
                     return (
                       <>
                         <BarRow label="Efectivo" value={m.CASH} max={max} color="bg-kr-green-dark" />
                         <BarRow label="Transferencia" value={m.TRANSFER} max={max} color="bg-kr-blue" />
                         <BarRow label="Crédito" value={m.CREDIT} max={max} color="bg-kr-yellow" />
+                        {conPeya && <BarRow label="PedidosYa" value={m.PEDIDOSYA} max={max} color="bg-kr-orange" />}
                       </>
                     );
                   })()}
@@ -427,6 +459,9 @@ export default function ReportesPage() {
                                       <div className="flex flex-col gap-1">
                                         <p className="text-xs font-extrabold uppercase tracking-wide text-kr-muted">Ganancia del turno</p>
                                         <p className="font-display text-2xl tabular-nums text-kr-green-dark">{money(breakdown.profit)}</p>
+                                      </div>
+                                      <div className="min-w-[240px]">
+                                        <TotalPorCanal titulo="Vendido en el turno" ventas={breakdown.porCanal} conPeya={conPeya} onConPeya={setConPeya} />
                                       </div>
                                       {breakdown.byCategory.length > 0 && (
                                         <div className="flex min-w-[200px] flex-col gap-1">

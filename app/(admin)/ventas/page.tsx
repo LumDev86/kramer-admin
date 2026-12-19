@@ -43,7 +43,8 @@ export default function VentasPage() {
   const [manualPrice, setManualPrice] = useState('');
   const [productSearchOpen, setProductSearchOpen] = useState(false);
   const [toCancel, setToCancel] = useState<Sale | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
+  // PedidosYa no va acá: lo guarda cada ticket (channel), porque cambia sus precios. Ver paymentMethod
+  const [metodoLocal, setMetodoLocal] = useState<'CASH' | 'CREDIT'>('CASH');
   const [paidAmount, setPaidAmount] = useState('');
   const [clienteSearchOpen, setClienteSearchOpen] = useState(false);
   const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null);
@@ -53,6 +54,8 @@ export default function VentasPage() {
   const [closeModalOpen, setCloseModalOpen] = useState(false);
   const [closingAmount, setClosingAmount] = useState('');
   const [closeError, setCloseError] = useState('');
+  // sumar o no PedidosYa en los totales del cierre de caja
+  const [conPeya, setConPeya] = useState(true);
   const [closeResult, setCloseResult] = useState<CashSession | null>(null);
   const [lastPaidSale, setLastPaidSale] = useState<{ id: string; total: string; telefonoSugerido: string } | null>(null);
   const [sendWaOpen, setSendWaOpen] = useState(false);
@@ -65,6 +68,7 @@ export default function VentasPage() {
   const cartContainerRef = useRef<HTMLDivElement>(null);
   const efectivoBtnRef = useRef<HTMLButtonElement>(null);
   const creditoBtnRef = useRef<HTMLButtonElement>(null);
+  const peyaBtnRef = useRef<HTMLButtonElement>(null);
   const payButtonRef = useRef<HTMLButtonElement>(null);
 
   const { data: openSales } = useQuery({ queryKey: ['sales', 'open'], queryFn: sales.getOpen });
@@ -73,9 +77,10 @@ export default function VentasPage() {
     queryFn: cashSessions.getCurrent,
   });
   const { data: closeBreakdown } = useQuery({
-    queryKey: ['cash-session', 'breakdown', closeResult?.id],
-    queryFn: () => cashSessions.getBreakdown(closeResult!.id),
+    queryKey: ['cash-session', 'breakdown', closeResult?.id, conPeya],
+    queryFn: () => cashSessions.getBreakdown(closeResult!.id, conPeya),
     enabled: !!closeResult,
+    placeholderData: (previo) => previo, // que no parpadee al sumar o sacar PedidosYa
   });
 
   const openSessionMutation = useMutation({
@@ -100,6 +105,8 @@ export default function VentasPage() {
 
   const tickets = openSales ?? [];
   const activeSale = tickets.find((s) => s.id === activeSaleId) ?? tickets[0] ?? null;
+  const esPeya = activeSale?.channel === 'PEDIDOSYA';
+  const paymentMethod: PaymentMethod = esPeya ? 'PEDIDOSYA' : metodoLocal;
 
   useEffect(() => {
     if (!activeSaleId && tickets.length > 0) setActiveSaleId(tickets[0].id);
@@ -148,6 +155,37 @@ export default function VentasPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['sales', 'open'] }),
   });
 
+  // devuelven la promesa de la recarga: hasta que el ticket no muestre los precios nuevos siguen
+  // "pendientes" y no se puede cobrar (ver cambiandoPrecios)
+  const peyaMutation = useMutation({
+    mutationFn: ({ saleId, activar }: { saleId: string; activar: boolean }) => sales.setPedidosYa(saleId, activar),
+    onMutate: () => setPayError(''),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sales', 'open'] }),
+    onError: (err: any) => setPayError(err.message ?? 'No se pudieron cambiar los precios'),
+  });
+
+  const precioPeyaMutation = useMutation({
+    mutationFn: ({ saleId, itemId, unitPrice }: { saleId: string; itemId: string; unitPrice: number }) =>
+      sales.updateItem(saleId, itemId, { unitPrice }),
+    onMutate: () => setPayError(''),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['products'] });
+      qc.invalidateQueries({ queryKey: ['product'] });
+      return qc.invalidateQueries({ queryKey: ['sales', 'open'] });
+    },
+    onError: (err: any) => setPayError(err.message ?? 'No se pudo guardar el precio'),
+  });
+
+  const cambiandoPrecios = peyaMutation.isPending || precioPeyaMutation.isPending;
+
+  const elegirMetodo = (metodo: 'CASH' | 'CREDIT' | 'PEDIDOSYA') => {
+    if (!activeSale || cambiandoPrecios || payMutation.isPending) return;
+    if (metodo !== 'PEDIDOSYA') setMetodoLocal(metodo);
+    if ((metodo === 'PEDIDOSYA') !== esPeya) {
+      peyaMutation.mutate({ saleId: activeSale.id, activar: metodo === 'PEDIDOSYA' });
+    }
+  };
+
   const removeItemMutation = useMutation({
     mutationFn: ({ saleId, itemId }: { saleId: string; itemId: string }) => sales.removeItem(saleId, itemId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['sales', 'open'] }),
@@ -164,7 +202,7 @@ export default function VentasPage() {
     setSection(next);
     if (next === 'scan') scanInputRef.current?.focus();
     else if (next === 'cart') cartContainerRef.current?.focus();
-    else if (next === 'payment') (paymentMethod === 'CREDIT' ? creditoBtnRef : efectivoBtnRef).current?.focus();
+    else if (next === 'payment') (esPeya ? peyaBtnRef : paymentMethod === 'CREDIT' ? creditoBtnRef : efectivoBtnRef).current?.focus();
     else if (next === 'confirm') payButtonRef.current?.focus();
   };
   const cycleSectionRef = useRef(cycleSection);
@@ -226,6 +264,8 @@ export default function VentasPage() {
     onSuccess: (sale) => {
       qc.invalidateQueries({ queryKey: ['sales', 'open'] });
       qc.invalidateQueries({ queryKey: ['cash-session', 'current'] });
+      qc.invalidateQueries({ queryKey: ['sales', 'by-date'] });
+      qc.invalidateQueries({ queryKey: ['reportes'] });
       // el cliente elegido para el cobro a crédito ya no queda accesible después de este
       // reset - se lo guarda acá para sugerir su teléfono al mandar el ticket
       setLastPaidSale({ id: sale.id, total: sale.total, telefonoSugerido: selectedCliente?.telefono ?? '' });
@@ -383,12 +423,13 @@ export default function VentasPage() {
   const canPay =
     !!activeSale &&
     activeSale.items.length > 0 &&
+    !cambiandoPrecios &&
     (paymentMethod === 'CASH' ? paidAmountNumber >= total
       : paymentMethod === 'CREDIT' ? !!selectedCliente
       : true);
 
   const handlePay = () => {
-    if (!activeSale) return;
+    if (!activeSale || cambiandoPrecios) return;
     setPayError('');
     payMutation.mutate({
       saleId: activeSale.id,
@@ -404,27 +445,34 @@ export default function VentasPage() {
   // hay uno elegido de antes, no auto-cobra — que lo confirme a propósito con F2).
   const handleF1 = () => {
     if (clienteSearchOpen || productSearchOpen) return; // mientras un buscador está abierto, dejamos que sus propios atajos manden
-    if (!activeSale || activeSale.items.length === 0 || payMutation.isPending) return;
-    setPaymentMethod('CREDIT');
+    if (!activeSale || activeSale.items.length === 0 || payMutation.isPending || cambiandoPrecios) return;
+    elegirMetodo('CREDIT');
     if (!selectedCliente) setClienteSearchOpen(true);
   };
   const handleF1Ref = useRef(handleF1);
   handleF1Ref.current = handleF1;
 
-  // F2 = "cobrar en efectivo": si ya estábamos en medio de un cobro a crédito con cliente
+  // F2 = "cobrar en efectivo": un ticket de PedidosYa lo cobra como PedidosYa; si ya estábamos en medio de un cobro a crédito con cliente
   // elegido, F2 lo confirma tal cual (no lo pisa); si no, cobra en efectivo directo sin
   // depender de qué botón haya quedado tildado antes.
   const handleF2 = () => {
     if (clienteSearchOpen || productSearchOpen) return; // mientras un buscador está abierto, dejamos que sus propios atajos manden
-    if (!activeSale || activeSale.items.length === 0 || payMutation.isPending) return;
+    if (!activeSale || activeSale.items.length === 0 || payMutation.isPending || cambiandoPrecios) return;
 
-    if (paymentMethod === 'CREDIT' && selectedCliente) {
+    // corrigiendo un precio de PedidosYa: F2 primero lo guarda, y con otro F2 se cobra
+    const foco = document.activeElement as HTMLElement | null;
+    if (foco?.tagName === 'INPUT' && cartContainerRef.current?.contains(foco)) {
+      foco.blur();
+      return;
+    }
+
+    if (esPeya || (paymentMethod === 'CREDIT' && selectedCliente)) {
       handlePay();
       return;
     }
 
     setPayError('');
-    setPaymentMethod('CASH');
+    setMetodoLocal('CASH');
     payMutation.mutate({
       saleId: activeSale.id,
       data: {
@@ -452,6 +500,8 @@ export default function VentasPage() {
         closeResult={closeResult}
         closeBreakdown={closeBreakdown}
         onAcceptCloseResult={() => { setCloseModalOpen(false); setCloseResult(null); setClosingAmount(''); }}
+        conPeya={conPeya}
+        onConPeya={setConPeya}
       />
     );
   }
@@ -479,7 +529,11 @@ export default function VentasPage() {
                 <CalendarBlank size={16} weight="bold" />
                 Ventas del día
               </button>
-              <button type="button" onClick={() => setCloseModalOpen(true)} className={buttonClasses('secondary', 'sm', 'min-h-10')}>
+              <button
+                type="button"
+                // los pedidos de la tienda entregados mientras tanto no refrescan esta pantalla
+                onClick={() => { qc.invalidateQueries({ queryKey: ['cash-session', 'current'] }); setCloseModalOpen(true); }}
+                className={buttonClasses('secondary', 'sm', 'min-h-10')}>
                 <LockSimple size={16} weight="bold" />
                 Cerrar caja
               </button>
@@ -531,6 +585,8 @@ export default function VentasPage() {
               updateItemMutation.mutate({ saleId: activeSale.id, itemId: item.id, quantity: Math.max(1, item.quantity - 1) })
             }
             onRemove={(item) => activeSale && removeItemMutation.mutate({ saleId: activeSale.id, itemId: item.id })}
+            onPrecioPeya={(item, unitPrice) => activeSale && precioPeyaMutation.mutate({ saleId: activeSale.id, itemId: item.id, unitPrice })}
+            guardandoPrecio={cambiandoPrecios}
           />
         </div>
 
@@ -541,8 +597,9 @@ export default function VentasPage() {
               total={total}
               itemCount={itemCount}
               paymentMethod={paymentMethod}
-              onClickEfectivo={() => setPaymentMethod('CASH')}
-              onClickCredito={() => { setPaymentMethod('CREDIT'); if (!selectedCliente) setClienteSearchOpen(true); }}
+              onClickEfectivo={() => elegirMetodo('CASH')}
+              onClickCredito={() => { elegirMetodo('CREDIT'); if (!selectedCliente) setClienteSearchOpen(true); }}
+              onClickPeya={() => elegirMetodo('PEDIDOSYA')}
               onFocusPayment={() => setSection('payment')}
               selectedCliente={selectedCliente}
               onOpenClienteSearch={() => setClienteSearchOpen(true)}
@@ -556,6 +613,7 @@ export default function VentasPage() {
               onFocusConfirm={() => setSection('confirm')}
               efectivoBtnRef={efectivoBtnRef}
               creditoBtnRef={creditoBtnRef}
+              peyaBtnRef={peyaBtnRef}
               payButtonRef={payButtonRef}
             />
           ) : (
@@ -633,6 +691,8 @@ export default function VentasPage() {
           onConfirm={() => closeSessionMutation.mutate({ id: currentSession.id, amount: parseFloat(closingAmount) })}
           closing={closeSessionMutation.isPending}
           onCancel={() => { setCloseModalOpen(false); setClosingAmount(''); setCloseError(''); }}
+          conPeya={conPeya}
+          onConPeya={setConPeya}
         />
       )}
     </>

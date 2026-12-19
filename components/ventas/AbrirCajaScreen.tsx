@@ -16,6 +16,8 @@ interface Props {
   closeResult: CashSession | null;
   closeBreakdown: CashSessionBreakdown | undefined;
   onAcceptCloseResult: () => void;
+  conPeya: boolean;
+  onConPeya: (v: boolean) => void;
 }
 
 export default function AbrirCajaScreen({
@@ -28,6 +30,8 @@ export default function AbrirCajaScreen({
   closeResult,
   closeBreakdown,
   onAcceptCloseResult,
+  conPeya,
+  onConPeya,
 }: Props) {
   return (
     <>
@@ -65,7 +69,7 @@ export default function AbrirCajaScreen({
         </button>
       </form>
       {closeModalOpen && closeResult && (
-        <CierreCajaResultModal result={closeResult} breakdown={closeBreakdown} onAccept={onAcceptCloseResult} />
+        <CierreCajaResultModal result={closeResult} breakdown={closeBreakdown} onAccept={onAcceptCloseResult} conPeya={conPeya} onConPeya={onConPeya} />
       )}
     </>
   );

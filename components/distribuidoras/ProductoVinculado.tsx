@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Check, X } from '@phosphor-icons/react';
 import { FacturaItem } from '@/lib/api';
 import { money } from '@/lib/format';
 import ActivarProducto from '@/components/productos/ActivarProducto';
+import { precioPeya } from '@/components/productos/precio';
 
 type ItemConProducto = FacturaItem & { product: NonNullable<FacturaItem['product']> };
 
@@ -70,7 +71,7 @@ export default function ProductoVinculado({
       </div>
       <ActivarProducto productId={item.product.id} title={item.product.title} isActive={item.product.isActive} />
       <p className="text-[11px] text-kr-blue font-bold">
-        PedidosYa (+40% s/precio de catálogo): {money(Number(item.product.price) * 1.4)}
+        PedidosYa ({item.product.pricePeya ? 'precio cargado' : '+40% s/precio de catálogo'}): {money(precioPeya(item.product))}
       </p>
       {change && (
         <div className="flex flex-col gap-1">

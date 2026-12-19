@@ -4,6 +4,7 @@ import { RefObject } from 'react';
 import { Minus, Plus, X } from '@phosphor-icons/react';
 import { Sale, SaleItem } from '@/lib/api';
 import { money } from '@/lib/format';
+import CeldaNumero from '@/components/productos/CeldaNumero';
 import ActivarProducto from '@/components/productos/ActivarProducto';
 import { Section } from './types';
 
@@ -17,6 +18,9 @@ interface Props {
   onIncrement: (item: SaleItem) => void;
   onDecrement: (item: SaleItem) => void;
   onRemove: (item: SaleItem) => void;
+  // solo en tickets de PedidosYa: corregir el precio del renglón
+  onPrecioPeya: (item: SaleItem, precio: number) => void;
+  guardandoPrecio: boolean;
 }
 
 // columnas: el producto se lleva todo el ancho que sobra (el nombre nunca se recorta, puede
@@ -34,9 +38,27 @@ export default function CarritoTable({
   onIncrement,
   onDecrement,
   onRemove,
+  onPrecioPeya,
+  guardandoPrecio,
 }: Props) {
   const items = activeSale?.items ?? [];
   const focused = section === 'cart';
+  const peya = activeSale?.channel === 'PEDIDOSYA';
+
+  const celdaPrecio = (item: SaleItem) => (
+    <CeldaNumero
+      label={`Precio en PedidosYa de ${item.name}`}
+      prefix="$"
+      value={item.unitPrice}
+      disabled={guardandoPrecio}
+      onCommit={(raw) => {
+        const precio = parseFloat(raw);
+        if (!(precio > 0)) return false;
+        if (precio === Number(item.unitPrice)) return;
+        onPrecioPeya(item, precio);
+      }}
+    />
+  );
 
   return (
     <div
@@ -56,6 +78,12 @@ export default function CarritoTable({
         <span />
       </div>
 
+      {peya && items.length > 0 && (
+        <p className="border-b border-kr-line bg-[#FFE7D6] px-4 py-2 text-[13px] font-bold text-kr-orange-dark">
+          Precios de PedidosYa. Si alguno no coincide con tu catálogo, tocá el precio y corregilo: queda guardado para la próxima.
+        </p>
+      )}
+
       {items.length === 0 ? (
         <p className="px-4 py-10 text-center text-sm font-bold text-kr-muted">
           Sin productos todavía. Escaneá o buscá uno para empezar.
@@ -74,7 +102,7 @@ export default function CarritoTable({
               >
                 <div className="col-span-2 sm:col-span-1 min-w-0">
                   <p className="text-[15px] font-extrabold leading-snug break-words">{item.name}</p>
-                  <p className="mt-0.5 text-xs font-bold text-kr-muted sm:hidden">{money(item.unitPrice)} c/u</p>
+                  <p className="mt-0.5 text-xs font-bold text-kr-muted sm:hidden">{peya ? celdaPrecio(item) : money(item.unitPrice)} c/u</p>
                   {!item.productId && <p className="mt-0.5 text-xs font-bold text-kr-muted">Producto manual</p>}
                   {/* se vendió el último: desactivarlo acá mismo para que no aparezca en la tienda */}
                   {item.productId && item.product && (
@@ -110,7 +138,7 @@ export default function CarritoTable({
                 </div>
 
                 <span className="hidden sm:block text-right text-sm font-bold text-kr-muted tabular-nums whitespace-nowrap">
-                  {money(item.unitPrice)}
+                  {peya ? celdaPrecio(item) : money(item.unitPrice)}
                 </span>
                 <span className="text-right text-base font-extrabold tabular-nums whitespace-nowrap">{money(item.subtotal)}</span>
                 <RemoveButton item={item} onRemove={onRemove} className="hidden sm:flex" />

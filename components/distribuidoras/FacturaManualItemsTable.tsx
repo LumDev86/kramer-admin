@@ -8,7 +8,7 @@ import { X } from '@phosphor-icons/react';
 import ToggleSwitch from '@/components/ui/ToggleSwitch';
 import ActivarProducto from '@/components/productos/ActivarProducto';
 import { buttonClasses } from '@/components/ui/Button';
-import { PEDIDOSYA_RECARGO } from '@/components/productos/precio';
+import { precioPeya } from '@/components/productos/precio';
 import { celdaInput, celdaLabel } from './estilos';
 import { money } from '@/lib/format';
 
@@ -395,7 +395,7 @@ export default function FacturaManualItemsTable({
                   <div className="flex min-w-0 flex-col gap-1">
                     <span className={`${celdaLabel} ${L.label}`}>PedidosYa</span>
                     <span className={`py-2 font-extrabold tabular-nums text-kr-muted ${L.right}`}>
-                      {product ? money(Number(product.price) * (1 + PEDIDOSYA_RECARGO / 100)) : '—'}
+                      {product ? money(precioPeya(product)) : '—'}
                     </span>
                   </div>
 

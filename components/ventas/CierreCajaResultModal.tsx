@@ -4,14 +4,17 @@ import { Check } from '@phosphor-icons/react';
 import { CashSession, CashSessionBreakdown } from '@/lib/api';
 import { money } from '@/lib/format';
 import { buttonClasses } from '@/components/ui/Button';
+import TotalPorCanal from './TotalPorCanal';
 
 interface Props {
   result: CashSession;
   breakdown: CashSessionBreakdown | undefined;
   onAccept: () => void;
+  conPeya: boolean;
+  onConPeya: (v: boolean) => void;
 }
 
-export default function CierreCajaResultModal({ result, breakdown, onAccept }: Props) {
+export default function CierreCajaResultModal({ result, breakdown, onAccept, conPeya, onConPeya }: Props) {
   const diff = Number(result.difference);
   const tone = diff === 0 ? 'text-kr-green-dark' : diff < 0 ? 'text-kr-orange-dark' : 'text-[#8A5A00]';
   const bg = diff === 0 ? 'bg-kr-green' : diff < 0 ? 'bg-[#FFE7D6]' : 'bg-kr-yellow';
@@ -41,11 +44,12 @@ export default function CierreCajaResultModal({ result, breakdown, onAccept }: P
           </div>
           {breakdown && (
             <div className="flex justify-between gap-3 border-t border-kr-line pt-1.5">
-              <dt className="font-bold text-kr-muted">Ganancia del turno</dt>
+              <dt className="font-bold text-kr-muted">Ganancia del turno {conPeya ? 'con' : 'sin'} PedidosYa</dt>
               <dd className="font-extrabold tabular-nums">{money(breakdown.profit)}</dd>
             </div>
           )}
         </dl>
+        {breakdown && <TotalPorCanal titulo="Vendido en el turno" ventas={breakdown.porCanal} conPeya={conPeya} onConPeya={onConPeya} />}
         {breakdown && breakdown.byCategory.length > 0 && (
           <div className="flex flex-col gap-1 rounded-xl bg-kr-paper p-3">
             <p className="text-xs font-extrabold uppercase tracking-wide text-kr-muted">Ventas por categoría</p>

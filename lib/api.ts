@@ -45,6 +45,8 @@ export interface Product {
   unit: string | null;
   barcode: string | null;
   cost: string | null;
+  // precio en PedidosYa corregido a mano; null = precio del local + 40%
+  pricePeya: string | null;
   isActive: boolean;
   categoryId: string | null;
   category: Category | null;
@@ -182,7 +184,7 @@ export const config = {
 };
 
 export type SaleStatus = 'OPEN' | 'PAID' | 'CANCELLED';
-export type PaymentMethod = 'CASH' | 'TRANSFER' | 'CREDIT';
+export type PaymentMethod = 'CASH' | 'TRANSFER' | 'CREDIT' | 'PEDIDOSYA';
 
 export interface SaleItem {
   id: string;
@@ -197,8 +199,9 @@ export interface SaleItem {
   createdAt: string;
 }
 
-// POS = mostrador (caja), DELIVERY = pedido de la tienda con envío, nace al marcarlo ENTREGADO
-export type SaleChannel = 'POS' | 'DELIVERY';
+// POS = mostrador (caja), DELIVERY = pedido de la tienda con envío, nace al marcarlo ENTREGADO,
+// PEDIDOSYA = cargada en Ventas a precios de PedidosYa
+export type SaleChannel = 'POS' | 'DELIVERY' | 'PEDIDOSYA';
 
 export interface Sale {
   id: string;
@@ -224,7 +227,7 @@ export interface SaleWithCliente extends Sale {
 export interface SaleSummary {
   total: number;
   count: number;
-  byMethod: { CASH: number; TRANSFER: number; CREDIT: number };
+  byMethod: Record<PaymentMethod, number>;
 }
 
 export const sales = {
@@ -239,6 +242,9 @@ export const sales = {
     request<Sale>(`/sales/${saleId}/items/${itemId}`, { method: 'PATCH', body: JSON.stringify(data) }),
   removeItem: (saleId: string, itemId: string) =>
     request<Sale>(`/sales/${saleId}/items/${itemId}`, { method: 'DELETE' }),
+  // pasa el ticket abierto a precios de PedidosYa, o lo vuelve a los del local
+  setPedidosYa: (saleId: string, activar: boolean) =>
+    request<Sale>(`/sales/${saleId}/pedidosya`, { method: 'PATCH', body: JSON.stringify({ activar }) }),
   pay: (saleId: string, data: { paymentMethod: PaymentMethod; paidAmount?: number; clienteId?: string }) =>
     request<Sale>(`/sales/${saleId}/pay`, { method: 'POST', body: JSON.stringify(data) }),
   ticketPdfUrl: (saleId: string) => `${API_URL}/sales/${saleId}/ticket.pdf`,
@@ -261,7 +267,15 @@ export interface CashSession {
   closedAt: string | null;
 }
 
+// lo vendido en el turno: mostrador, pedidos de la tienda entregados en ese horario y PedidosYa
+export interface VentasPorCanal {
+  local: number;
+  app: number;
+  peya: number;
+}
+
 export interface CurrentCashSession extends CashSession {
+  porCanal: VentasPorCanal;
   salesTotal: number;
   salesCash: number;
   salesTransfer: number;
@@ -281,6 +295,7 @@ export interface ProductBreakdown {
 }
 
 export interface CashSessionBreakdown {
+  porCanal: VentasPorCanal;
   salesTotal: number;
   salesCash: number;
   salesTransfer: number;
@@ -293,7 +308,8 @@ export interface CashSessionBreakdown {
 
 export const cashSessions = {
   getCurrent: () => request<CurrentCashSession | null>('/cash-sessions/current'),
-  getBreakdown: (id: string) => request<CashSessionBreakdown>(`/cash-sessions/${id}/breakdown`),
+  getBreakdown: (id: string, conPeya = true) =>
+    request<CashSessionBreakdown>(`/cash-sessions/${id}/breakdown${conPeya ? '' : '?peya=0'}`),
   open: (openingAmount: number) =>
     request<CashSession>('/cash-sessions', { method: 'POST', body: JSON.stringify({ openingAmount }) }),
   close: (id: string, closingAmount: number) =>
@@ -402,6 +418,7 @@ export interface FacturaItem {
     title: string;
     price: string;
     cost: string | null;
+    pricePeya: string | null;
     imageUrl: string;
     isActive: boolean;
   } | null;
@@ -728,8 +745,8 @@ export interface Reporte {
   ventas: {
     total: number;
     count: number;
-    byMethod: { CASH: number; TRANSFER: number; CREDIT: number };
-    byChannel: { POS: { total: number; count: number }; DELIVERY: { total: number; count: number } };
+    byMethod: Record<PaymentMethod, number>;
+    byChannel: Record<SaleChannel, { total: number; count: number }>;
     ticketPromedio: number;
     variacionPct: number | null;
   };
@@ -753,9 +770,10 @@ export interface Reporte {
 }
 
 export const reportes = {
-  getReporte: (tipo: TipoPeriodo, fecha?: string) => {
+  getReporte: (tipo: TipoPeriodo, fecha?: string, conPeya = true) => {
     const qs = new URLSearchParams({ tipo });
     if (fecha) qs.set('fecha', fecha);
+    if (!conPeya) qs.set('peya', '0');
     return request<Reporte>(`/reportes?${qs}`);
   },
 };

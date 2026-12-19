@@ -8,11 +8,13 @@ import ConfirmModal from './ConfirmModal';
 import Chip from './Chip';
 import { buttonClasses } from './Button';
 import { money } from '@/lib/format';
+import TotalPorCanal from '@/components/ventas/TotalPorCanal';
 
 const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   CASH: 'Efectivo',
   TRANSFER: 'Transferencia',
   CREDIT: 'Crédito',
+  PEDIDOSYA: 'PedidosYa',
 };
 
 const toISODate = (d: Date): string => {
@@ -47,6 +49,7 @@ export default function VentasDelDiaModal({ currentSessionId, onClose }: Props) 
   const [actionError, setActionError] = useState('');
   // en el celular no entran los dos paneles: se ve la lista o el detalle
   const [showDetail, setShowDetail] = useState(false);
+  const [conPeya, setConPeya] = useState(true);
 
   const { data, isFetching } = useQuery({
     queryKey: ['sales', 'by-date', toISODate(fecha)],
@@ -54,6 +57,9 @@ export default function VentasDelDiaModal({ currentSessionId, onClose }: Props) 
   });
 
   const ventas = data ?? [];
+  const cobrado = (canal: SaleWithCliente['channel']) =>
+    ventas.filter((s) => s.status === 'PAID' && s.channel === canal).reduce((sum, s) => sum + Number(s.total), 0);
+  const porCanal = { local: cobrado('POS'), app: cobrado('DELIVERY'), peya: cobrado('PEDIDOSYA') };
   const selected = ventas.find((s) => s.id === selectedSaleId) ?? null;
 
   useEffect(() => {
@@ -161,6 +167,7 @@ export default function VentasDelDiaModal({ currentSessionId, onClose }: Props) 
                   const cancelled = sale.status === 'CANCELLED';
                   const credito = sale.paymentMethod === 'CREDIT';
                   const envio = sale.channel === 'DELIVERY';
+                  const peya = sale.channel === 'PEDIDOSYA';
                   return (
                     <button
                       type="button"
@@ -187,6 +194,7 @@ export default function VentasDelDiaModal({ currentSessionId, onClose }: Props) 
                             Envío
                           </span>
                         )}
+                        {peya && <span className={`text-[11px] font-extrabold ${cancelled ? 'text-kr-muted/75' : 'text-kr-orange-dark'}`}>PedidosYa</span>}
                         {credito && !cancelled && <span className="text-[11px] font-extrabold text-kr-blue">Crédito</span>}
                         {cancelled && <span className="text-[11px] font-extrabold text-kr-orange-dark">Cancelado</span>}
                       </span>
@@ -205,6 +213,11 @@ export default function VentasDelDiaModal({ currentSessionId, onClose }: Props) 
                 </div>
               )}
             </div>
+            {ventas.length > 0 && (
+              <div className="flex-shrink-0 border-t border-kr-line">
+                <TotalPorCanal titulo="Vendido en el día" ventas={porCanal} conPeya={conPeya} onConPeya={setConPeya} />
+              </div>
+            )}
             <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-kr-line bg-kr-paper flex-shrink-0">
               <button
                 type="button"
@@ -254,6 +267,7 @@ export default function VentasDelDiaModal({ currentSessionId, onClose }: Props) 
                         Pedido con envío
                       </Chip>
                     )}
+                    {selected.channel === 'PEDIDOSYA' && <Chip tone="info">PedidosYa</Chip>}
                     {selected.status === 'CANCELLED' && <Chip tone="bad">Cancelado</Chip>}
                     {selected.paymentMethod === 'CREDIT' && selected.status !== 'CANCELLED' && <Chip tone="info">Crédito</Chip>}
                   </div>
