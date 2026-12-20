@@ -4,16 +4,13 @@ import { useState, type InputHTMLAttributes } from 'react';
 import Card, { CardTitle } from '@/components/ui/Card';
 import { buttonClasses } from '@/components/ui/Button';
 import { money } from '@/lib/format';
-import { gananciaPct, pctValor, precioConGanancia, PEDIDOSYA_RECARGO, precioPeyaAutomatico, redondear } from './precio';
+import { gananciaPct, pctValor, precioConGanancia, PEDIDOSYA_RECARGO, redondear } from './precio';
 
 interface Props {
   cost: string;
   price: string;
-  // '' = automático (+40%)
-  pricePeya: string;
   onCost: (v: string) => void;
   onPrice: (v: string) => void;
-  onPricePeya: (v: string) => void;
 }
 
 const chico = 'no-spin box-border min-h-9 rounded-[10px] border-[1.5px] border-kr-line bg-kr-paper px-2 py-1 text-sm font-extrabold text-kr-navy outline-none focus:border-kr-blue disabled:opacity-50';
@@ -35,7 +32,7 @@ function PesosInput({ grande, className = '', ...rest }: InputHTMLAttributes<HTM
 }
 
 // costo, precio y ganancia del formulario de producto, en un solo bloque destacado
-export default function PrecioCard({ cost, price, pricePeya, onCost, onPrice, onPricePeya }: Props) {
+export default function PrecioCard({ cost, price, onCost, onPrice }: Props) {
   const [bultoUnidades, setBultoUnidades] = useState('');
   const [bultoCosto, setBultoCosto] = useState('');
   const [gananciaDeseada, setGananciaDeseada] = useState('');
@@ -144,18 +141,10 @@ export default function PrecioCard({ cost, price, pricePeya, onCost, onPrice, on
       )}
 
       {priceNum > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="pf-precio-peya" className="text-[13px] font-extrabold text-kr-muted">Precio en PedidosYa</label>
-          <PesosInput
-            id="pf-precio-peya"
-            value={pricePeya}
-            onChange={(e) => onPricePeya(e.target.value)}
-            placeholder={String(precioPeyaAutomatico(priceNum))}
-          />
-          <p className="text-xs font-bold text-kr-muted">
-            Vacío: se usa el precio de venta + {PEDIDOSYA_RECARGO}% ({money(precioPeyaAutomatico(priceNum))}). Cargalo solo si en PedidosYa tiene otro.
-          </p>
-        </div>
+        <p className="text-[13px] font-bold text-kr-muted">
+          Precio sugerido para PedidosYa (+{PEDIDOSYA_RECARGO}%):{' '}
+          <span className="font-extrabold text-kr-navy tabular-nums">{money(redondear(priceNum * (1 + PEDIDOSYA_RECARGO / 100)))}</span>
+        </p>
       )}
     </Card>
   );

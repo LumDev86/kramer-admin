@@ -19,15 +19,5 @@ export const precioManteniendoMargen = (costoAnterior: number, precioAnterior: n
 // 34 / 34.5 (sin ceros de más) - sirve como texto y como valor de un input numérico
 export const pctValor = (pct: number) => String(Number(pct.toFixed(1)));
 
-// en PedidosYa se publica a precio del local + 40%, que es lo que se queda PedidosYa. El server
-// usa el mismo número (shared/utils/pedidosYa.ts): si cambia, cambiarlo en los dos
+// precio sugerido para publicar en PedidosYa, que se queda con una comisión
 export const PEDIDOSYA_RECARGO = 40;
-
-export const precioPeyaAutomatico = (precio: number) => redondear(precio * (1 + PEDIDOSYA_RECARGO / 100));
-
-// el corregido a mano si tiene; si no, el automático
-export const precioPeya = (p: { price: string; pricePeya?: string | null }) =>
-  p.pricePeya ? Number(p.pricePeya) : precioPeyaAutomatico(Number(p.price));
-
-// de lo vendido por PedidosYa, la parte que se queda PedidosYa
-export const comisionPeya = (total: number) => total - total / (1 + PEDIDOSYA_RECARGO / 100);

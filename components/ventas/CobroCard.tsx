@@ -101,7 +101,6 @@ export default function CobroCard({
         </button>
         <button ref={peyaBtnRef} type="button" onClick={onClickPeya} onFocus={onFocusPayment} aria-pressed={isPeya} className={methodCls(isPeya)}>
           PedidosYa
-          <small className="text-[11px] font-bold text-kr-muted">+40%</small>
         </button>
       </div>
 

@@ -33,7 +33,6 @@ export default function ProductForm({ product }: Props) {
     description: product?.description                  ?? '',
     price:       product?.price                        ?? '',
     cost:        product?.cost                         ?? '',
-    pricePeya:   product?.pricePeya                    ?? '',
     categoryId:  product?.categoryId                   ?? '',
     quantity:    product?.quantity != null ? String(product.quantity) : '',
     unit:        product?.unit                         ?? '',
@@ -64,7 +63,6 @@ export default function ProductForm({ product }: Props) {
       fd.append('description', form.description);
       fd.append('price',       form.price);
       fd.append('cost',        form.cost);
-      fd.append('pricePeya',   form.pricePeya);
       if (!isEdit) fd.append('stock', '0');
       if (form.categoryId) fd.append('categoryId', form.categoryId);
       if (form.quantity)   fd.append('quantity',   form.quantity);
@@ -299,15 +297,7 @@ export default function ProductForm({ product }: Props) {
         </Card>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <PrecioCard
-            cost={form.cost}
-            price={form.price}
-            pricePeya={form.pricePeya}
-            onCost={(v) => set('cost', v)}
-            // si cambia el precio del local, el de PedidosYa que tenía queda viejo: vuelve al +40%
-            onPrice={(v) => setForm((f) => ({ ...f, price: v, pricePeya: '' }))}
-            onPricePeya={(v) => set('pricePeya', v)}
-          />
+          <PrecioCard cost={form.cost} price={form.price} onCost={(v) => set('cost', v)} onPrice={(v) => set('price', v)} />
 
           <Card aria-labelledby="h-visible">
             <div className="flex items-center gap-3">

@@ -43,7 +43,8 @@ export default function VentasPage() {
   const [manualPrice, setManualPrice] = useState('');
   const [productSearchOpen, setProductSearchOpen] = useState(false);
   const [toCancel, setToCancel] = useState<Sale | null>(null);
-  // PedidosYa no va acá: lo guarda cada ticket (channel), porque cambia sus precios. Ver paymentMethod
+  // PedidosYa va aparte y por ticket (ids): así no queda elegido para la venta siguiente
+  const [ticketsPeya, setTicketsPeya] = useState<string[]>([]);
   const [metodoLocal, setMetodoLocal] = useState<'CASH' | 'CREDIT'>('CASH');
   const [paidAmount, setPaidAmount] = useState('');
   const [clienteSearchOpen, setClienteSearchOpen] = useState(false);
@@ -105,7 +106,7 @@ export default function VentasPage() {
 
   const tickets = openSales ?? [];
   const activeSale = tickets.find((s) => s.id === activeSaleId) ?? tickets[0] ?? null;
-  const esPeya = activeSale?.channel === 'PEDIDOSYA';
+  const esPeya = !!activeSale && ticketsPeya.includes(activeSale.id);
   const paymentMethod: PaymentMethod = esPeya ? 'PEDIDOSYA' : metodoLocal;
 
   useEffect(() => {
@@ -155,35 +156,12 @@ export default function VentasPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['sales', 'open'] }),
   });
 
-  // devuelven la promesa de la recarga: hasta que el ticket no muestre los precios nuevos siguen
-  // "pendientes" y no se puede cobrar (ver cambiandoPrecios)
-  const peyaMutation = useMutation({
-    mutationFn: ({ saleId, activar }: { saleId: string; activar: boolean }) => sales.setPedidosYa(saleId, activar),
-    onMutate: () => setPayError(''),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['sales', 'open'] }),
-    onError: (err: any) => setPayError(err.message ?? 'No se pudieron cambiar los precios'),
-  });
-
-  const precioPeyaMutation = useMutation({
-    mutationFn: ({ saleId, itemId, unitPrice }: { saleId: string; itemId: string; unitPrice: number }) =>
-      sales.updateItem(saleId, itemId, { unitPrice }),
-    onMutate: () => setPayError(''),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['products'] });
-      qc.invalidateQueries({ queryKey: ['product'] });
-      return qc.invalidateQueries({ queryKey: ['sales', 'open'] });
-    },
-    onError: (err: any) => setPayError(err.message ?? 'No se pudo guardar el precio'),
-  });
-
-  const cambiandoPrecios = peyaMutation.isPending || precioPeyaMutation.isPending;
-
   const elegirMetodo = (metodo: 'CASH' | 'CREDIT' | 'PEDIDOSYA') => {
-    if (!activeSale || cambiandoPrecios || payMutation.isPending) return;
+    if (!activeSale || payMutation.isPending) return;
+    const { id } = activeSale;
+    setPayError('');
     if (metodo !== 'PEDIDOSYA') setMetodoLocal(metodo);
-    if ((metodo === 'PEDIDOSYA') !== esPeya) {
-      peyaMutation.mutate({ saleId: activeSale.id, activar: metodo === 'PEDIDOSYA' });
-    }
+    setTicketsPeya((ids) => [...ids.filter((t) => t !== id), ...(metodo === 'PEDIDOSYA' ? [id] : [])]);
   };
 
   const removeItemMutation = useMutation({
@@ -423,13 +401,12 @@ export default function VentasPage() {
   const canPay =
     !!activeSale &&
     activeSale.items.length > 0 &&
-    !cambiandoPrecios &&
     (paymentMethod === 'CASH' ? paidAmountNumber >= total
       : paymentMethod === 'CREDIT' ? !!selectedCliente
       : true);
 
   const handlePay = () => {
-    if (!activeSale || cambiandoPrecios) return;
+    if (!activeSale) return;
     setPayError('');
     payMutation.mutate({
       saleId: activeSale.id,
@@ -445,26 +422,19 @@ export default function VentasPage() {
   // hay uno elegido de antes, no auto-cobra — que lo confirme a propósito con F2).
   const handleF1 = () => {
     if (clienteSearchOpen || productSearchOpen) return; // mientras un buscador está abierto, dejamos que sus propios atajos manden
-    if (!activeSale || activeSale.items.length === 0 || payMutation.isPending || cambiandoPrecios) return;
+    if (!activeSale || activeSale.items.length === 0 || payMutation.isPending) return;
     elegirMetodo('CREDIT');
     if (!selectedCliente) setClienteSearchOpen(true);
   };
   const handleF1Ref = useRef(handleF1);
   handleF1Ref.current = handleF1;
 
-  // F2 = "cobrar en efectivo": un ticket de PedidosYa lo cobra como PedidosYa; si ya estábamos en medio de un cobro a crédito con cliente
-  // elegido, F2 lo confirma tal cual (no lo pisa); si no, cobra en efectivo directo sin
+  // F2 = "cobrar en efectivo": si está elegido PedidosYa, o estábamos en medio de un cobro a
+  // crédito con cliente elegido, F2 lo confirma tal cual (no lo pisa); si no, cobra en efectivo directo sin
   // depender de qué botón haya quedado tildado antes.
   const handleF2 = () => {
     if (clienteSearchOpen || productSearchOpen) return; // mientras un buscador está abierto, dejamos que sus propios atajos manden
-    if (!activeSale || activeSale.items.length === 0 || payMutation.isPending || cambiandoPrecios) return;
-
-    // corrigiendo un precio de PedidosYa: F2 primero lo guarda, y con otro F2 se cobra
-    const foco = document.activeElement as HTMLElement | null;
-    if (foco?.tagName === 'INPUT' && cartContainerRef.current?.contains(foco)) {
-      foco.blur();
-      return;
-    }
+    if (!activeSale || activeSale.items.length === 0 || payMutation.isPending) return;
 
     if (esPeya || (paymentMethod === 'CREDIT' && selectedCliente)) {
       handlePay();
@@ -585,8 +555,6 @@ export default function VentasPage() {
               updateItemMutation.mutate({ saleId: activeSale.id, itemId: item.id, quantity: Math.max(1, item.quantity - 1) })
             }
             onRemove={(item) => activeSale && removeItemMutation.mutate({ saleId: activeSale.id, itemId: item.id })}
-            onPrecioPeya={(item, unitPrice) => activeSale && precioPeyaMutation.mutate({ saleId: activeSale.id, itemId: item.id, unitPrice })}
-            guardandoPrecio={cambiandoPrecios}
           />
         </div>
 

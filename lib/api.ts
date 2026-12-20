@@ -45,8 +45,6 @@ export interface Product {
   unit: string | null;
   barcode: string | null;
   cost: string | null;
-  // precio en PedidosYa corregido a mano; null = precio del local + 40%
-  pricePeya: string | null;
   isActive: boolean;
   categoryId: string | null;
   category: Category | null;
@@ -200,7 +198,7 @@ export interface SaleItem {
 }
 
 // POS = mostrador (caja), DELIVERY = pedido de la tienda con envío, nace al marcarlo ENTREGADO,
-// PEDIDOSYA = cargada en Ventas a precios de PedidosYa
+// PEDIDOSYA = cobrada en Ventas como PedidosYa (a precios del local)
 export type SaleChannel = 'POS' | 'DELIVERY' | 'PEDIDOSYA';
 
 export interface Sale {
@@ -242,9 +240,6 @@ export const sales = {
     request<Sale>(`/sales/${saleId}/items/${itemId}`, { method: 'PATCH', body: JSON.stringify(data) }),
   removeItem: (saleId: string, itemId: string) =>
     request<Sale>(`/sales/${saleId}/items/${itemId}`, { method: 'DELETE' }),
-  // pasa el ticket abierto a precios de PedidosYa, o lo vuelve a los del local
-  setPedidosYa: (saleId: string, activar: boolean) =>
-    request<Sale>(`/sales/${saleId}/pedidosya`, { method: 'PATCH', body: JSON.stringify({ activar }) }),
   pay: (saleId: string, data: { paymentMethod: PaymentMethod; paidAmount?: number; clienteId?: string }) =>
     request<Sale>(`/sales/${saleId}/pay`, { method: 'POST', body: JSON.stringify(data) }),
   ticketPdfUrl: (saleId: string) => `${API_URL}/sales/${saleId}/ticket.pdf`,
@@ -418,7 +413,6 @@ export interface FacturaItem {
     title: string;
     price: string;
     cost: string | null;
-    pricePeya: string | null;
     imageUrl: string;
     isActive: boolean;
   } | null;

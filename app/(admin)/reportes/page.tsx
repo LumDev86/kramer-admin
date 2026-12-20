@@ -6,7 +6,6 @@ import Image from 'next/image';
 import { reportes, cashSessions, TipoPeriodo } from '@/lib/api';
 import { CaretDown, CaretLeft, CaretRight, Printer, TrendDown, TrendUp } from '@phosphor-icons/react';
 import { money, formatDateTime } from '@/lib/format';
-import { comisionPeya } from '@/components/productos/precio';
 import TotalPorCanal from '@/components/ventas/TotalPorCanal';
 import PageHeader from '@/components/ui/PageHeader';
 import Segmented from '@/components/ui/Segmented';
@@ -293,20 +292,13 @@ export default function ReportesPage() {
                     color="bg-kr-orange"
                   />
                   {conPeya && (
-                    <>
-                      <BarRow
-                        label="PedidosYa"
-                        sub={`${data.ventas.byChannel.PEDIDOSYA.count} ventas`}
-                        value={data.ventas.byChannel.PEDIDOSYA.total}
-                        max={maxCanal}
-                        color="bg-kr-yellow"
-                      />
-                      {data.ventas.byChannel.PEDIDOSYA.total > 0 && (
-                        <p className="text-xs font-bold text-kr-muted">
-                          De eso, {money(comisionPeya(data.ventas.byChannel.PEDIDOSYA.total))} se los queda PedidosYa. La ganancia ya los descuenta.
-                        </p>
-                      )}
-                    </>
+                    <BarRow
+                      label="PedidosYa"
+                      sub={`${data.ventas.byChannel.PEDIDOSYA.count} ventas`}
+                      value={data.ventas.byChannel.PEDIDOSYA.total}
+                      max={maxCanal}
+                      color="bg-kr-yellow"
+                    />
                   )}
                 </div>
               </Card>
