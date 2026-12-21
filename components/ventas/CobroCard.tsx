@@ -75,11 +75,12 @@ export default function CobroCard({
     }`;
 
   return (
-    // menos de xl: queda fija abajo de la pantalla y se arma en dos columnas para ocupar poca
-    // altura; en xl va en su propia columna a la derecha del carrito
+    // va arriba de los tickets, a todo el ancho (en el celular, fija abajo de la pantalla). Menos
+    // de xl: dos columnas. En xl: total, medios de pago y cobrar arriba; "paga con", vuelto y
+    // montos rápidos abajo (con order)
     <section
       aria-label="Cobro"
-      className={`grid grid-cols-2 items-end gap-x-3 gap-y-2.5 rounded-2xl border-2 border-kr-navy bg-white p-3 shadow-pop-lg sm:p-4 xl:flex xl:flex-col xl:items-stretch xl:gap-4 xl:p-5 ${
+      className={`grid grid-cols-2 items-end gap-x-3 gap-y-2.5 rounded-2xl border-2 border-kr-navy bg-white p-3 shadow-pop-lg sm:p-4 xl:grid-cols-[minmax(240px,auto)_minmax(0,1fr)_minmax(0,1.1fr)] xl:flex-1 xl:content-center xl:items-center xl:gap-x-5 xl:gap-y-4 xl:p-5 ${
         section === 'payment' ? 'outline outline-3 outline-kr-yellow' : ''
       }`}
     >
@@ -87,7 +88,7 @@ export default function CobroCard({
         <p className="text-xs font-extrabold uppercase tracking-wide text-kr-muted">
           Total · {itemCount} {itemCount === 1 ? 'producto' : 'productos'}
         </p>
-        <p className="font-display text-[34px] leading-none tabular-nums sm:text-[40px] xl:text-5xl">{money(total)}</p>
+        <p className="font-display text-[34px] leading-none tabular-nums sm:text-[40px] xl:text-5xl 2xl:text-6xl">{money(total)}</p>
       </div>
 
       <div className="col-span-2 grid grid-cols-3 gap-2 sm:col-span-1">
@@ -106,7 +107,7 @@ export default function CobroCard({
 
       {isCash && (
         <>
-          <label className="flex min-w-0 flex-col gap-1 text-xs font-extrabold text-kr-muted">
+          <label className="flex min-w-0 flex-col gap-1 text-xs xl:order-2 font-extrabold text-kr-muted">
             Paga con (opcional)
             <input
               type="number"
@@ -120,7 +121,7 @@ export default function CobroCard({
             />
           </label>
           <div
-            className={`flex min-h-[46px] items-baseline justify-between gap-2 rounded-xl px-3 py-2 font-extrabold ${
+            className={`flex min-h-[46px] items-baseline justify-between gap-2 rounded-xl px-3 py-2 font-extrabold xl:order-2 xl:self-end ${
               paidAmount !== '' && change < 0 ? 'bg-[#FFE7D6] text-kr-orange-dark' : 'bg-kr-green-soft text-kr-green-dark'
             }`}
           >
@@ -129,7 +130,7 @@ export default function CobroCard({
               {paidAmount === '' ? '—' : money(Math.abs(change))}
             </b>
           </div>
-          <div className="col-span-2 hidden flex-wrap gap-1.5 sm:flex">
+          <div className="col-span-2 hidden flex-wrap gap-1.5 sm:flex xl:order-2 xl:col-span-1 xl:self-end">
             <button type="button" onClick={() => onPaidAmountChange('')} className={buttonClasses('secondary', 'sm')}>
               Justo
             </button>
@@ -146,7 +147,7 @@ export default function CobroCard({
         <button
           type="button"
           onClick={onOpenClienteSearch}
-          className={`col-span-2 flex min-h-12 items-center gap-2.5 rounded-xl px-3 py-2 text-left font-extrabold ${
+          className={`col-span-2 flex min-h-12 items-center gap-2.5 xl:order-2 xl:col-span-3 rounded-xl px-3 py-2 text-left font-extrabold ${
             selectedCliente
               ? 'border-[1.5px] border-kr-line bg-kr-paper text-kr-navy'
               : 'border-[1.5px] border-dashed border-kr-blue bg-kr-blue-soft text-kr-blue'
@@ -161,7 +162,7 @@ export default function CobroCard({
       )}
 
       {payError && (
-        <p role="alert" className="col-span-2 rounded-xl bg-[#FFE7D6] px-3 py-2 text-sm font-bold text-kr-orange-dark">
+        <p role="alert" className="col-span-2 rounded-xl bg-[#FFE7D6] xl:order-2 xl:col-span-3 px-3 py-2 text-sm font-bold text-kr-orange-dark">
           {payError}
         </p>
       )}
@@ -172,7 +173,7 @@ export default function CobroCard({
         onClick={onPay}
         onFocus={onFocusConfirm}
         disabled={!canPay || paying}
-        className={buttonClasses('success', 'lg', 'col-span-2 w-full min-h-13 text-lg outline-none focus-visible:shadow-[0_0_0_3px_#FFC61A]')}
+        className={buttonClasses('success', 'lg', 'col-span-2 w-full min-h-13 xl:order-1 xl:col-span-1 text-lg xl:text-base 2xl:text-lg outline-none focus-visible:shadow-[0_0_0_3px_#FFC61A]')}
       >
         {paying
           ? 'Cobrando...'

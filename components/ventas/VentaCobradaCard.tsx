@@ -22,7 +22,7 @@ export default function VentaCobradaCard({
   onDismiss,
 }: Props) {
   return (
-    <section aria-label="Venta cobrada" className="flex flex-col gap-3 rounded-2xl border-[1.5px] border-kr-green-dark/30 bg-kr-green-soft p-4 animate-fadeIn">
+    <section aria-label="Venta cobrada" className="flex flex-1 flex-col justify-center gap-3 rounded-2xl border-[1.5px] border-kr-green-dark/30 bg-kr-green-soft p-4 animate-fadeIn">
       <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full border-2 border-kr-navy bg-kr-green">
           <Check size={20} weight="bold" className="text-kr-navy" />
@@ -40,13 +40,13 @@ export default function VentaCobradaCard({
         <button
           type="button"
           onClick={onOpenSendWa}
-          className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1EA952] px-4 text-sm font-extrabold text-white hover:bg-[#178A43] transition-colors"
+          className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1EA952] px-4 text-sm font-extrabold text-white hover:bg-[#178A43] transition-colors md:self-start md:px-6"
         >
           <WhatsappLogo size={18} weight="fill" />
           Enviar ticket por WhatsApp
         </button>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 md:max-w-lg">
           <input
             type="tel"
             autoFocus

@@ -482,35 +482,86 @@ export default function VentasPage() {
     <>
       <h1 className="hidden md:block font-display text-[34px] leading-none">Ventas</h1>
 
-      {/* dos columnas desde xl: carrito a la izquierda, cobro fijo a la derecha. Más angosto, una
-          sola columna con el cobro pegado abajo de la pantalla (ver CobroCard) */}
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-5">
-        <div className="flex min-w-0 flex-col gap-3.5">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-kr-line bg-white px-3.5 py-2.5">
-            <span className="h-2.5 w-2.5 flex-shrink-0 rounded-full bg-kr-green-dark" aria-hidden="true" />
-            <b className="font-extrabold">Caja abierta</b>
-            <span className="text-sm font-bold text-kr-muted">
-              desde {new Date(currentSession.openedAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}
-              <span className="hidden sm:inline"> · inicial {money(currentSession.openingAmount)} · efectivo del turno {money(currentSession.salesCash)}</span>
-            </span>
-            <span className="flex-1" />
-            <div className="flex gap-2">
-              <button type="button" onClick={() => setVentasDelDiaOpen(true)} className={buttonClasses('secondary', 'sm', 'min-h-10')}>
-                <CalendarBlank size={16} weight="bold" />
-                Ventas del día
-              </button>
-              <button
-                type="button"
-                // los pedidos de la tienda entregados mientras tanto no refrescan esta pantalla
-                onClick={() => { qc.invalidateQueries({ queryKey: ['cash-session', 'current'] }); setCloseModalOpen(true); }}
-                className={buttonClasses('secondary', 'sm', 'min-h-10')}>
-                <LockSimple size={16} weight="bold" />
-                Cerrar caja
-              </button>
-            </div>
+      {/* orden pedido por el dueño: total, tickets y, abajo de todo, el calendario de entregas; todo
+          a lo ancho. En el celular el cobro va pegado abajo de la pantalla (ver CobroCard) */}
+      <div className="flex min-w-0 flex-col gap-3.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-kr-line bg-white px-3.5 py-2.5">
+          <span className="h-2.5 w-2.5 flex-shrink-0 rounded-full bg-kr-green-dark" aria-hidden="true" />
+          <b className="font-extrabold">Caja abierta</b>
+          <span className="text-sm font-bold text-kr-muted">
+            desde {new Date(currentSession.openedAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}
+            <span className="hidden sm:inline"> · inicial {money(currentSession.openingAmount)} · efectivo del turno {money(currentSession.salesCash)}</span>
+          </span>
+          <span className="flex-1" />
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setVentasDelDiaOpen(true)} className={buttonClasses('secondary', 'sm', 'min-h-10')}>
+              <CalendarBlank size={16} weight="bold" />
+              Ventas del día
+            </button>
+            <button
+              type="button"
+              // los pedidos de la tienda entregados mientras tanto no refrescan esta pantalla
+              onClick={() => { qc.invalidateQueries({ queryKey: ['cash-session', 'current'] }); setCloseModalOpen(true); }}
+              className={buttonClasses('secondary', 'sm', 'min-h-10')}>
+              <LockSimple size={16} weight="bold" />
+              Cerrar caja
+            </button>
           </div>
+        </div>
 
-          <EntregasSemana onModalChange={setEntregasModalOpen} />
+        {/* el cobro es sticky solo dentro de este bloque: no tapa el calendario de abajo */}
+        <div className="flex min-w-0 flex-col gap-3.5">
+          <aside className="sticky bottom-[76px] z-10 order-last flex flex-col gap-3 md:bottom-auto md:top-3 md:order-none xl:min-h-[200px]">
+            {activeSale && activeSale.items.length > 0 ? (
+              <CobroCard
+                section={section}
+                total={total}
+                itemCount={itemCount}
+                paymentMethod={paymentMethod}
+                onClickEfectivo={() => elegirMetodo('CASH')}
+                onClickCredito={() => { elegirMetodo('CREDIT'); if (!selectedCliente) setClienteSearchOpen(true); }}
+                onClickPeya={() => elegirMetodo('PEDIDOSYA')}
+                onFocusPayment={() => setSection('payment')}
+                selectedCliente={selectedCliente}
+                onOpenClienteSearch={() => setClienteSearchOpen(true)}
+                paidAmount={paidAmount}
+                onPaidAmountChange={setPaidAmount}
+                change={change}
+                payError={payError}
+                onPay={handlePay}
+                canPay={canPay}
+                paying={payMutation.isPending}
+                onFocusConfirm={() => setSection('confirm')}
+                efectivoBtnRef={efectivoBtnRef}
+                creditoBtnRef={creditoBtnRef}
+                peyaBtnRef={peyaBtnRef}
+                payButtonRef={payButtonRef}
+              />
+            ) : (
+              // sin productos todavía: muestra el total en cero; en xl con el mismo alto que el cobro
+              // (min-h del aside) para que la pantalla no "salte" al agregar el primero
+              !lastPaidSale && (
+                <section aria-label="Cobro" className="hidden md:flex flex-1 flex-col justify-center gap-2 rounded-2xl border-[1.5px] border-dashed border-kr-line bg-white/60 p-5">
+                  <p className="text-xs font-extrabold uppercase tracking-wide text-kr-muted">Total</p>
+                  <p className="font-display text-5xl leading-none text-kr-muted/50 xl:text-6xl">{money(0)}</p>
+                  <p className="text-sm font-bold text-kr-muted">Escaneá un producto para empezar a cobrar.</p>
+                </section>
+              )
+            )}
+
+            {/* Cartel post-cobro: opcional, no bloquea la próxima venta (se limpia solo
+                apenas se arranca otra en ensureActiveSale) */}
+            {!activeSale && lastPaidSale && (
+              <VentaCobradaCard
+                lastPaidSale={lastPaidSale}
+                sendWaOpen={sendWaOpen}
+                waPhone={waPhone}
+                onWaPhoneChange={setWaPhone}
+                onOpenSendWa={() => { setWaPhone(lastPaidSale.telefonoSugerido); setSendWaOpen(true); }}
+                onDismiss={() => { setLastPaidSale(null); setSendWaOpen(false); }}
+              />
+            )}
+          </aside>
 
           <TicketsTabs
             tickets={tickets}
@@ -558,57 +609,7 @@ export default function VentasPage() {
           />
         </div>
 
-        <aside className="sticky bottom-[76px] z-10 flex flex-col gap-3 md:bottom-4 xl:top-7 xl:bottom-auto">
-          {activeSale && activeSale.items.length > 0 ? (
-            <CobroCard
-              section={section}
-              total={total}
-              itemCount={itemCount}
-              paymentMethod={paymentMethod}
-              onClickEfectivo={() => elegirMetodo('CASH')}
-              onClickCredito={() => { elegirMetodo('CREDIT'); if (!selectedCliente) setClienteSearchOpen(true); }}
-              onClickPeya={() => elegirMetodo('PEDIDOSYA')}
-              onFocusPayment={() => setSection('payment')}
-              selectedCliente={selectedCliente}
-              onOpenClienteSearch={() => setClienteSearchOpen(true)}
-              paidAmount={paidAmount}
-              onPaidAmountChange={setPaidAmount}
-              change={change}
-              payError={payError}
-              onPay={handlePay}
-              canPay={canPay}
-              paying={payMutation.isPending}
-              onFocusConfirm={() => setSection('confirm')}
-              efectivoBtnRef={efectivoBtnRef}
-              creditoBtnRef={creditoBtnRef}
-              peyaBtnRef={peyaBtnRef}
-              payButtonRef={payButtonRef}
-            />
-          ) : (
-            // sin productos todavía: en xl la columna de cobro muestra el total en cero para que
-            // la pantalla no "salte" al agregar el primero; más angosto no ocupa lugar
-            !lastPaidSale && (
-              <section aria-label="Cobro" className="hidden xl:flex flex-col gap-2 rounded-2xl border-[1.5px] border-dashed border-kr-line bg-white/60 p-5">
-                <p className="text-xs font-extrabold uppercase tracking-wide text-kr-muted">Total</p>
-                <p className="font-display text-5xl leading-none text-kr-muted/50">{money(0)}</p>
-                <p className="text-sm font-bold text-kr-muted">Escaneá un producto para empezar a cobrar.</p>
-              </section>
-            )
-          )}
-
-          {/* Cartel post-cobro: opcional, no bloquea la próxima venta (se limpia solo
-              apenas se arranca otra en ensureActiveSale) */}
-          {!activeSale && lastPaidSale && (
-            <VentaCobradaCard
-              lastPaidSale={lastPaidSale}
-              sendWaOpen={sendWaOpen}
-              waPhone={waPhone}
-              onWaPhoneChange={setWaPhone}
-              onOpenSendWa={() => { setWaPhone(lastPaidSale.telefonoSugerido); setSendWaOpen(true); }}
-              onDismiss={() => { setLastPaidSale(null); setSendWaOpen(false); }}
-            />
-          )}
-        </aside>
+        <EntregasSemana onModalChange={setEntregasModalOpen} />
       </div>
 
       <p className="hidden xl:flex flex-wrap gap-x-4 gap-y-2 text-xs font-bold text-kr-muted">
