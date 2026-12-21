@@ -115,13 +115,15 @@ export default function Sidebar() {
     <>
       {/* ---- escritorio (lateral completo) y tablet (columna de íconos) ---- */}
       <aside className="hidden md:flex fixed top-0 left-0 z-40 h-screen w-[72px] lg:w-60 flex-col gap-4 overflow-y-auto bg-kr-navy px-2 lg:px-3 py-4 print:hidden">
-        <div className="flex flex-col items-center gap-2 lg:flex-row lg:justify-between lg:gap-0">
-          <Brand compact />
-          <Campanita sinLeer={sinLeer.length} onClick={abrirNovedades} />
-        </div>
+        <Brand compact />
         <NavList items={NAV} isActive={isActive} badgeFor={badgeFor} rail />
         <LogoutButton onClick={handleLogout} rail />
       </aside>
+
+      {/* arriba a la derecha de la página; el layout le reserva el lugar en la primera fila */}
+      <div className="absolute right-8 top-7 z-20 hidden md:block print:hidden">
+        <Campanita sinLeer={sinLeer.length} onClick={abrirNovedades} clara />
+      </div>
 
       {/* ---- celular: barra de arriba ---- */}
       <header className="md:hidden fixed top-0 inset-x-0 z-40 flex h-[60px] items-center gap-2 bg-kr-navy px-2.5 text-white print:hidden">
@@ -181,8 +183,8 @@ function Brand({ compact }: { compact?: boolean }) {
         <Image src="/logo.png" alt="Kiosco Kramer" fill sizes="44px" className="object-contain p-0.5" unoptimized />
       </span>
       <span className={`flex-col leading-tight text-white ${compact ? 'hidden lg:flex' : 'flex'}`}>
-        <span className="whitespace-nowrap font-display text-[19px]">Kiosco Kramer</span>
-        <span className="text-xs font-bold text-kr-side-text">{compact ? 'Administración' : 'Panel de administración'}</span>
+        <span className="font-display text-[19px]">Kiosco Kramer</span>
+        <span className="text-xs font-bold text-kr-side-text">Panel de administración</span>
       </span>
     </div>
   );

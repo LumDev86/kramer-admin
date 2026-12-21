@@ -8,7 +8,8 @@ import Chip from '@/components/ui/Chip';
 import { buttonClasses } from '@/components/ui/Button';
 import { NOVEDADES } from '@/lib/novedades';
 
-export function Campanita({ sinLeer, onClick }: { sinLeer: number; onClick: () => void }) {
+// `clara`: sobre el fondo de la página (computadora y tablet); si no, sobre la barra azul del celular
+export function Campanita({ sinLeer, onClick, clara }: { sinLeer: number; onClick: () => void; clara?: boolean }) {
   const texto = sinLeer > 0 ? `Novedades: ${sinLeer} sin leer` : 'Novedades';
   return (
     <button
@@ -16,13 +17,15 @@ export function Campanita({ sinLeer, onClick }: { sinLeer: number; onClick: () =
       onClick={onClick}
       aria-label={texto}
       title={texto}
-      className={`relative flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl transition-colors lg:w-9 hover:bg-white/[0.07] ${
-        sinLeer > 0 ? 'text-kr-yellow' : 'text-kr-side-text hover:text-white'
+      className={`relative flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl transition-colors ${
+        clara
+          ? `border-[1.5px] text-kr-navy ${sinLeer > 0 ? 'border-kr-navy bg-kr-yellow' : 'border-kr-line bg-white hover:bg-kr-sand'}`
+          : `hover:bg-white/[0.07] ${sinLeer > 0 ? 'text-kr-yellow' : 'text-kr-side-text hover:text-white'}`
       }`}
     >
-      <Bell size={24} weight={sinLeer > 0 ? 'fill' : 'regular'} />
+      <Bell size={clara ? 22 : 24} weight={sinLeer > 0 ? 'fill' : 'regular'} />
       {sinLeer > 0 && (
-        <span className="absolute right-0 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-kr-orange px-1 text-[11px] font-extrabold text-kr-navy">
+        <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-kr-orange px-1 text-[11px] font-extrabold text-kr-navy">
           {sinLeer}
         </span>
       )}
