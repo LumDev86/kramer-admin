@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { Trash } from '@phosphor-icons/react';
 import { FacturaItem, Category, SuggestedProduct } from '@/lib/api';
+import AvisoCostoAlto from './AvisoCostoAlto';
+import { costoSuperaPrecio } from './facturaUtils';
 import ProductoVinculado from './ProductoVinculado';
 import VincularProductoPanel from './VincularProductoPanel';
 import NuevoProductoDesdeFacturaForm from './NuevoProductoDesdeFacturaForm';
@@ -67,6 +69,7 @@ export default function FacturaItemRow({
               {item.productId && ' · se guarda para reconocerlo solo la próxima vez'}
             </p>
           )}
+          {costoSuperaPrecio(item) && <AvisoCostoAlto item={item} onPasarAUnidad={onUpdate} />}
           {item.product ? (
             <ProductoVinculado
               item={item as FacturaItem & { product: NonNullable<FacturaItem['product']> }}

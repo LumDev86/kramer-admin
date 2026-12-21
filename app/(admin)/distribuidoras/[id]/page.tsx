@@ -4,7 +4,7 @@ import { Suspense, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { CalendarPlus, CaretRight, Camera, NotePencil, SpinnerGap, Warning } from '@phosphor-icons/react';
+import { CalendarPlus, CaretRight, Camera, NotePencil, SpinnerGap, Trash, Warning } from '@phosphor-icons/react';
 import { distribuidores, facturas, faltantes, pedidosDistribuidor, Factura } from '@/lib/api';
 import FaltantesDistribuidora from '@/components/faltantes/FaltantesDistribuidora';
 import { money } from '@/lib/format';
@@ -18,6 +18,7 @@ import AplicarAumentoModal from '@/components/ui/AplicarAumentoModal';
 import ProductosDistribuidora from '@/components/distribuidoras/ProductosDistribuidora';
 import NuevaCompraMenu from '@/components/distribuidoras/NuevaCompraMenu';
 import CompraSueltaModal from '@/components/distribuidoras/CompraSueltaModal';
+import EliminarFacturaModal from '@/components/distribuidoras/EliminarFacturaModal';
 import PedidosDistribuidora from '@/components/distribuidoras/PedidosDistribuidora';
 import { nuevoPedidoHref, textoDiasEntrega } from '@/components/distribuidoras/calendarioUtils';
 import { FACTURA_STATUS_LABEL, FACTURA_STATUS_TONE, facturaHref, fechaCorta, fechaGasto } from '@/components/distribuidoras/facturaUtils';
@@ -264,9 +265,13 @@ const FILA_FACTURA =
 // la columna PeYa queda fuera del link de la fila: un interruptor no puede ir adentro de un <a>
 const CELDA_PEYA = 'flex w-16 flex-shrink-0 flex-col items-center gap-1 pr-3 md:w-24 md:pr-4';
 
+// en celular y tablet no entra: se elimina desde adentro de la factura
+const CELDA_ELIMINAR = 'hidden w-14 flex-shrink-0 lg:block';
+
 function HistorialFacturas({ distribuidorId, facturas: lista }: { distribuidorId: string; facturas: Factura[] }) {
   const qc = useQueryClient();
   const toast = useToast();
+  const [aEliminar, setAEliminar] = useState<Factura | null>(null);
 
   const peyaMutation = useMutation({
     mutationFn: ({ facturaId, revisada }: { facturaId: string; revisada: boolean }) => facturas.marcarRevisadaPeya(facturaId, revisada),
@@ -286,6 +291,7 @@ function HistorialFacturas({ distribuidorId, facturas: lista }: { distribuidorId
           <span />
         </div>
         <span className={`${CELDA_PEYA} text-center`} title="Precios revisados y pasados a PedidosYa">PeYa</span>
+        <span className={CELDA_ELIMINAR} />
       </div>
       {lista.length === 0 ? (
         <p className="px-4 py-10 text-center text-sm font-bold text-kr-muted">Todavía no hay facturas confirmadas.</p>
@@ -325,10 +331,22 @@ function HistorialFacturas({ distribuidorId, facturas: lista }: { distribuidorId
                   <span className="font-extrabold text-kr-muted">—</span>
                 )}
               </div>
+              <div className={CELDA_ELIMINAR}>
+                <button
+                  type="button"
+                  onClick={() => setAEliminar(f)}
+                  aria-label={`Eliminar la factura del ${fechaCorta(fechaGasto(f))}`}
+                  title="Eliminar factura"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl text-kr-muted hover:bg-[#FFE7D6] hover:text-kr-orange-dark"
+                >
+                  <Trash size={18} weight="bold" />
+                </button>
+              </div>
             </li>
           ))}
         </ul>
       )}
+      {aEliminar && <EliminarFacturaModal factura={aEliminar} onClose={() => setAEliminar(null)} />}
     </section>
   );
 }

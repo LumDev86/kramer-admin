@@ -19,8 +19,9 @@ import FacturaItemRow from '@/components/distribuidoras/FacturaItemRow';
 import AgregarLineaManual from '@/components/distribuidoras/AgregarLineaManual';
 import AgregarProductoAFactura from '@/components/distribuidoras/AgregarProductoAFactura';
 import FacturaManualItemsTable from '@/components/distribuidoras/FacturaManualItemsTable';
+import EliminarFacturaModal from '@/components/distribuidoras/EliminarFacturaModal';
 import PedidoDeLaFactura from '@/components/distribuidoras/PedidoDeLaFactura';
-import { FACTURA_STATUS_LABEL, FACTURA_STATUS_TONE, fechaCorta } from '@/components/distribuidoras/facturaUtils';
+import { FACTURA_STATUS_LABEL, FACTURA_STATUS_TONE, costoSuperaPrecio, fechaCorta } from '@/components/distribuidoras/facturaUtils';
 
 export default function FacturaEditorPage() {
   return (
@@ -41,6 +42,8 @@ function FacturaEditor() {
   // recién escaneada: los productos aparecen de a uno, como si la IA los fuera leyendo
   const [revealCount, setRevealCount] = useState(leyendo ? 0 : Infinity);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmEliminar, setConfirmEliminar] = useState(false);
+  const [avisoCostos, setAvisoCostos] = useState(false);
   const [priceUpdateError, setPriceUpdateError] = useState<{ productId: string; message: string } | null>(null);
   // sin esto, actualizar el precio no daba ningún indicio visible de éxito más allá de un
   // texto chico ("Precio de venta actual") que es fácil de no notar - si el navegador
@@ -167,6 +170,7 @@ function FacturaEditor() {
   }
 
   const unresolvedCount = factura.items.filter((i) => !i.productId).length;
+  const costosAltos = factura.items.filter(costoSuperaPrecio);
   const cancelada = factura.status === 'CANCELLED';
   const confirmada = factura.status === 'CONFIRMED';
 
@@ -338,6 +342,13 @@ function FacturaEditor() {
         </button>
       )}
 
+      {/* una sin confirmar se descarta; una confirmada o cancelada se puede eliminar del todo */}
+      {!pendiente && (
+        <button type="button" onClick={() => setConfirmEliminar(true)} className={buttonClasses('danger', 'md', 'self-start')}>
+          Eliminar factura
+        </button>
+      )}
+
       <StickyActionBar tone="navy">
         <div className="flex min-w-0 flex-col">
           <span className="text-xs font-extrabold text-kr-side-text">
@@ -358,7 +369,7 @@ function FacturaEditor() {
             </button>
             <button
               type="button"
-              onClick={() => confirmMutation.mutate()}
+              onClick={() => (costosAltos.length > 0 ? setAvisoCostos(true) : confirmMutation.mutate())}
               disabled={factura.items.length === 0 || unresolvedCount > 0 || confirmMutation.isPending}
               title={unresolvedCount > 0 ? 'Vinculá o creá los productos que faltan para poder confirmar' : undefined}
               className={buttonClasses('success', 'md')}
@@ -380,6 +391,27 @@ function FacturaEditor() {
           loading={cancelMutation.isPending}
           onConfirm={() => cancelMutation.mutate()}
           onCancel={() => setConfirmCancel(false)}
+        />
+      )}
+
+      {confirmEliminar && (
+        <EliminarFacturaModal
+          factura={factura}
+          onClose={() => setConfirmEliminar(false)}
+          onEliminada={() => router.push(`/distribuidoras/${id}`)}
+        />
+      )}
+
+      {avisoCostos && costosAltos.length > 0 && (
+        <ConfirmModal
+          message={`${costosAltos.length === 1 ? 'Hay 1 producto' : `Hay ${costosAltos.length} productos`} con el costo mayor que el precio de venta: ${costosAltos
+            .slice(0, 5)
+            .map((i) => i.product!.title)
+            .join(', ')}${costosAltos.length > 5 ? '…' : ''}. Puede ser el precio del cartón o bulto entero. ¿Confirmar igual?`}
+          confirmLabel="Confirmar igual"
+          loading={confirmMutation.isPending}
+          onConfirm={() => confirmMutation.mutate(undefined, { onError: () => setAvisoCostos(false) })}
+          onCancel={() => setAvisoCostos(false)}
         />
       )}
 

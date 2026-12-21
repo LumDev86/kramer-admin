@@ -565,6 +565,7 @@ export const facturas = {
     request<Factura>(`/facturas/${facturaId}/items/${itemId}/product`, { method: 'POST', body: form }),
   confirm: (facturaId: string) => request<Factura>(`/facturas/${facturaId}/confirm`, { method: 'POST' }),
   cancel: (facturaId: string) => request<Factura>(`/facturas/${facturaId}/cancel`, { method: 'POST' }),
+  delete: (facturaId: string) => request<void>(`/facturas/${facturaId}`, { method: 'DELETE' }),
   marcarRevisadaPeya: (facturaId: string, revisada: boolean) =>
     request<Factura>(`/facturas/${facturaId}/revisada-peya`, { method: 'PATCH', body: JSON.stringify({ revisada }) }),
 };

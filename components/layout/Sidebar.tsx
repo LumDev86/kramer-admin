@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
@@ -8,6 +8,8 @@ import { useQuery } from '@tanstack/react-query';
 import { GearSix, Package, Tag, Image as ImageIcon, CashRegister, Truck, ChartBar, SignOut, Users, List, X, ShoppingBag, Bicycle, Lightbulb, DotsThreeOutline, ClipboardText, type Icon } from '@phosphor-icons/react';
 import { removeToken, getToken } from '@/lib/auth';
 import { clientes, pedidos, sugerencias } from '@/lib/api';
+import { NOVEDADES, getLeidas, marcarTodasLeidas } from '@/lib/novedades';
+import { Campanita, NovedadesModal } from './Novedades';
 
 // las secciones más usadas tienen una tecla F para entrar con una sola tecla, sin mouse. F1, F2
 // y F10 no se usan acá porque ya son de Ventas (crédito, efectivo, buscar). F3 trae a Ventas y,
@@ -38,6 +40,15 @@ export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [leidas, setLeidas] = useState(getLeidas);
+  // ids que estaban sin leer al abrir la campanita; null = cerrada
+  const [novedadesAbiertas, setNovedadesAbiertas] = useState<string[] | null>(null);
+  const sinLeer = NOVEDADES.filter((n) => !leidas.includes(n.id)).map((n) => n.id);
+  const abrirNovedades = () => {
+    setNovedadesAbiertas(sinLeer);
+    setLeidas(marcarTodasLeidas());
+  };
+  const cerrarNovedades = useCallback(() => setNovedadesAbiertas(null), []);
 
   const { data: resetPendientes } = useQuery({
     queryKey: ['clientes', 'reset-pendientes'],
@@ -104,7 +115,10 @@ export default function Sidebar() {
     <>
       {/* ---- escritorio (lateral completo) y tablet (columna de íconos) ---- */}
       <aside className="hidden md:flex fixed top-0 left-0 z-40 h-screen w-[72px] lg:w-60 flex-col gap-4 overflow-y-auto bg-kr-navy px-2 lg:px-3 py-4 print:hidden">
-        <Brand compact />
+        <div className="flex flex-col items-center gap-2 lg:flex-row lg:justify-between lg:gap-0">
+          <Brand compact />
+          <Campanita sinLeer={sinLeer.length} onClick={abrirNovedades} />
+        </div>
         <NavList items={NAV} isActive={isActive} badgeFor={badgeFor} rail />
         <LogoutButton onClick={handleLogout} rail />
       </aside>
@@ -114,7 +128,8 @@ export default function Sidebar() {
         <button type="button" onClick={() => setOpen(true)} aria-label="Abrir menú" className="flex h-11 w-11 items-center justify-center rounded-xl">
           <List size={24} weight="bold" />
         </button>
-        <span className="font-display text-[21px] leading-none truncate">{current?.label ?? 'Kiosco Kramer'}</span>
+        <span className="min-w-0 flex-1 font-display text-[21px] leading-none truncate">{current?.label ?? 'Kiosco Kramer'}</span>
+        <Campanita sinLeer={sinLeer.length} onClick={abrirNovedades} />
       </header>
 
       {/* ---- celular: barra de abajo ---- */}
@@ -136,6 +151,8 @@ export default function Sidebar() {
           Más
         </button>
       </nav>
+
+      {novedadesAbiertas && <NovedadesModal nuevas={novedadesAbiertas} onClose={cerrarNovedades} />}
 
       {/* ---- celular: menú completo ---- */}
       {open && (
@@ -164,8 +181,8 @@ function Brand({ compact }: { compact?: boolean }) {
         <Image src="/logo.png" alt="Kiosco Kramer" fill sizes="44px" className="object-contain p-0.5" unoptimized />
       </span>
       <span className={`flex-col leading-tight text-white ${compact ? 'hidden lg:flex' : 'flex'}`}>
-        <span className="font-display text-[19px]">Kiosco Kramer</span>
-        <span className="text-xs font-bold text-kr-side-text">Panel de administración</span>
+        <span className="whitespace-nowrap font-display text-[19px]">Kiosco Kramer</span>
+        <span className="text-xs font-bold text-kr-side-text">{compact ? 'Administración' : 'Panel de administración'}</span>
       </span>
     </div>
   );
