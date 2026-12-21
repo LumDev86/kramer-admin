@@ -23,7 +23,7 @@ import ActivarProducto from '@/components/productos/ActivarProducto';
 // Leaflet necesita `window` - no puede renderizarse en el servidor
 const RepartidoresMap = dynamic(() => import('@/components/maps/RepartidoresMap'), { ssr: false });
 
-const CLIENT_URL = 'https://kramer-client.vercel.app';
+const CLIENT_URL = 'https://kioscokramer.com';
 
 const ASIGNACION_LABEL: Record<string, string> = {
   PENDIENTE: 'Esperando respuesta',
