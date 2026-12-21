@@ -70,7 +70,7 @@ export default function CobroCard({
   const isCredit = paymentMethod === 'CREDIT';
   const isPeya = paymentMethod === 'PEDIDOSYA';
   const methodCls = (on: boolean) =>
-    `flex min-h-12 flex-col items-center justify-center rounded-xl text-sm font-extrabold leading-tight outline-none transition-colors focus-visible:shadow-[0_0_0_3px_#FFC61A] ${
+    `flex min-h-12 min-w-0 flex-col items-center justify-center rounded-xl text-[13px] font-extrabold leading-tight outline-none transition-colors focus-visible:shadow-[0_0_0_3px_#FFC61A] ${
       on ? 'bg-kr-yellow-soft border-2 border-kr-navy shadow-pop-sm' : 'bg-white border-[1.5px] border-kr-line hover:border-kr-navy/40'
     }`;
 
@@ -91,7 +91,7 @@ export default function CobroCard({
         <p className="font-display text-[34px] leading-none tabular-nums sm:text-[40px] xl:text-5xl 2xl:text-6xl">{money(total)}</p>
       </div>
 
-      <div className="col-span-2 grid grid-cols-3 gap-2 sm:col-span-1">
+      <div className="col-span-2 grid grid-cols-4 gap-1.5 sm:col-span-1 sm:gap-2">
         <button ref={efectivoBtnRef} type="button" onClick={onClickEfectivo} onFocus={onFocusPayment} aria-pressed={isCash} className={methodCls(isCash)}>
           Efectivo
           <small className="text-[11px] font-bold text-kr-muted">F2</small>
@@ -102,6 +102,17 @@ export default function CobroCard({
         </button>
         <button ref={peyaBtnRef} type="button" onClick={onClickPeya} onFocus={onFocusPayment} aria-pressed={isPeya} className={methodCls(isPeya)}>
           PedidosYa
+          <small className="text-[11px] font-bold text-kr-muted">F3</small>
+        </button>
+        {/* sin función todavía: falta definir con el dueño cómo se registra (no es una venta) */}
+        <button
+          type="button"
+          disabled
+          title="Consumo interno: todavía no disponible"
+          className="flex min-h-12 min-w-0 cursor-not-allowed flex-col items-center justify-center rounded-xl border-[1.5px] border-dashed border-kr-line bg-kr-paper text-[13px] font-extrabold leading-tight text-kr-muted"
+        >
+          Consumo
+          <small className="text-[11px] font-bold">interno</small>
         </button>
       </div>
 
@@ -179,7 +190,7 @@ export default function CobroCard({
           ? 'Cobrando...'
           : isCredit && !selectedCliente
           ? 'Elegí un cliente (F1)'
-          : <>Cobrar {money(total)} {isCash ? 'en efectivo' : isCredit ? 'a crédito' : 'por PedidosYa'} <kbd className="hidden sm:inline font-sans text-xs opacity-70">F2</kbd></>}
+          : <>Cobrar {money(total)} {isCash ? 'en efectivo' : isCredit ? 'a crédito' : 'por PedidosYa'} <kbd className="hidden sm:inline font-sans text-xs opacity-70">{isCash || isCredit ? 'F2' : 'F3'}</kbd></>}
       </button>
     </section>
   );

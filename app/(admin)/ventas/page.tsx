@@ -24,6 +24,7 @@ import EntregasSemana from '@/components/ventas/EntregasSemana';
 const KEY_HELP: [string[], string][] = [
   [['F2'], 'Efectivo'],
   [['F1'], 'Crédito'],
+  [['F3'], 'PedidosYa'],
   [['F10'], 'Buscar producto'],
   [['Tab'], 'Cambiar de sección'],
   [['↑', '↓'], 'Moverse en el carrito'],
@@ -338,6 +339,12 @@ export default function VentasPage() {
         handleF2Ref.current();
         return;
       }
+      if (e.key === 'F3') {
+        e.preventDefault();
+        // con la tecla mantenida apretada no cuenta como la segunda pulsación, que cobra
+        if (!e.repeat) handleF3Ref.current();
+        return;
+      }
       // Tab cambia de "sección" (escaneo -> carrito -> pago -> cobrar) en vez del recorrido
       // habitual del navegador; se ignora si hay un modal abierto (tienen su propio manejo)
       // o si todavía no hay un ticket activo (no hay nada que recorrer).
@@ -453,6 +460,17 @@ export default function VentasPage() {
   };
   const handleF2Ref = useRef(handleF2);
   handleF2Ref.current = handleF2;
+
+  // F3 = "PedidosYa": la primera vez lo elige y la segunda cobra (F2 también lo confirma). En las
+  // demás secciones F3 sigue siendo la tecla para venir a Ventas (ver Sidebar).
+  const handleF3 = () => {
+    if (anyModalOpen) return;
+    if (!activeSale || activeSale.items.length === 0 || payMutation.isPending) return;
+    if (esPeya) handlePay();
+    else elegirMetodo('PEDIDOSYA');
+  };
+  const handleF3Ref = useRef(handleF3);
+  handleF3Ref.current = handleF3;
 
   if (sessionLoading) {
     return <div className="w-8 h-8 border-4 border-kr-orange border-t-transparent rounded-full animate-spin" />;

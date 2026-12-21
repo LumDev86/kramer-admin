@@ -10,10 +10,11 @@ import { removeToken, getToken } from '@/lib/auth';
 import { clientes, pedidos, sugerencias } from '@/lib/api';
 
 // las secciones más usadas tienen una tecla F para entrar con una sola tecla, sin mouse. F1, F2
-// y F10 no se usan acá porque ya son de Ventas (crédito, efectivo, buscar), y F11/F12 se dejan
-// para el navegador (pantalla completa, herramientas de desarrollo). F5 deja de recargar la
-// página (se recarga igual con Ctrl+R). Una letra sola no sirve: el lector de código de barras
-// "tipea" y cambiaría de sección en medio de un escaneo.
+// y F10 no se usan acá porque ya son de Ventas (crédito, efectivo, buscar). F3 trae a Ventas y,
+// ya estando ahí, es el cobro por PedidosYa. F11/F12 se dejan para el navegador (pantalla
+// completa, herramientas de desarrollo). F5 deja de recargar la página (se recarga igual con
+// Ctrl+R). Una letra sola no sirve: el lector de código de barras "tipea" y cambiaría de sección
+// en medio de un escaneo.
 const NAV: { href: string; label: string; icon: Icon; key?: string }[] = [
   { href: '/',              label: 'Configuración', icon: GearSix      },
   { href: '/ventas',        label: 'Ventas',        icon: CashRegister, key: 'F3' },
@@ -79,11 +80,12 @@ export default function Sidebar() {
       const item = NAV.find((n) => n.key === e.key);
       if (!item) return;
       e.preventDefault();
-      router.push(item.href);
+      // ya estamos en la sección: no volver a navegar (en Ventas, F3 es PedidosYa)
+      if (pathname !== item.href) router.push(item.href);
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [router]);
+  }, [router, pathname]);
 
   const handleLogout = () => {
     removeToken();
