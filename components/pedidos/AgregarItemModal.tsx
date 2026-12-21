@@ -96,6 +96,7 @@ export default function AgregarItemModal({ pedidoId, items, onClose, onSaved }: 
               productId={producto.id}
               title={producto.title}
               isActive={producto.isActive}
+              pedirStock
               onChanged={(activo) => setProducto((p) => p && { ...p, isActive: activo })}
             />
           </div>

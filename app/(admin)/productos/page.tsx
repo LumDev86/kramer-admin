@@ -14,6 +14,8 @@ import Chip from '@/components/ui/Chip';
 import { buttonClasses } from '@/components/ui/Button';
 import { inputClasses } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
+import StockModal from '@/components/stock/StockModal';
+import { textoStock } from '@/components/stock/cantidad';
 import CeldaNumero from '@/components/productos/CeldaNumero';
 import { gananciaPct, pctValor, precioConGanancia, precioManteniendoMargen } from '@/components/productos/precio';
 
@@ -58,6 +60,7 @@ export default function ProductosPage() {
   const [menuId, setMenuId] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<Product | null>(null);
   const [deleteError, setDeleteError] = useState('');
+  const [stockDe, setStockDe] = useState<{ product: Product; modo: 'contar' | 'activar' } | null>(null);
 
   // espera a que se termine de tipear para no pedir una búsqueda por letra
   useEffect(() => {
@@ -284,6 +287,7 @@ export default function ProductosPage() {
                       </Link>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs font-bold text-kr-muted">
                         {product.barcode ? <span className="tabular-nums">{product.barcode}</span> : <Chip tone="bad">Sin código</Chip>}
+                        {product.stockDesde && <span className={product.stock <= 0 ? 'text-kr-orange-dark' : ''}>· {textoStock(product)}</span>}
                         {ruta && <span className="xl:hidden">· {ruta}</span>}
                       </div>
                     </div>
@@ -358,7 +362,8 @@ export default function ProductosPage() {
                     <span className="text-[11px] font-extrabold uppercase text-kr-muted md:hidden">Stock</span>
                     <ToggleSwitch
                       checked={product.isActive}
-                      onChange={() => toggleMutation.mutate(product.id)}
+                      // al activar se pregunta cuántos hay; desactivar es directo
+                      onChange={() => (product.isActive ? toggleMutation.mutate(product.id) : setStockDe({ product, modo: 'activar' }))}
                       label={`${product.title} con stock en la tienda`}
                     />
                   </div>
@@ -368,6 +373,7 @@ export default function ProductosPage() {
                     onToggle={() => setMenuId((id) => (id === product.id ? null : product.id))}
                     onClose={() => setMenuId(null)}
                     product={product}
+                    onStock={() => { setMenuId(null); setStockDe({ product, modo: 'contar' }); }}
                     onDelete={() => { setMenuId(null); setToDelete(product); setDeleteError(''); }}
                   />
                 </li>
@@ -403,6 +409,10 @@ export default function ProductosPage() {
         </div>
       )}
 
+      {stockDe && (
+        <StockModal productId={stockDe.product.id} title={stockDe.product.title} modo={stockDe.modo} onClose={() => setStockDe(null)} />
+      )}
+
       {toDelete && (
         <ConfirmModal
           message={`¿Eliminar "${toDelete.title}"? Se borra del catálogo, de la distribuidora y de los faltantes, junto con su foto. Las ventas y facturas ya hechas no cambian. Esta acción no se puede deshacer.`}
@@ -416,11 +426,12 @@ export default function ProductosPage() {
   );
 }
 
-function MenuFila({ open, onToggle, onClose, product, onDelete }: {
+function MenuFila({ open, onToggle, onClose, product, onStock, onDelete }: {
   open: boolean;
   onToggle: () => void;
   onClose: () => void;
   product: Product;
+  onStock: () => void;
   onDelete: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -457,6 +468,9 @@ function MenuFila({ open, onToggle, onClose, product, onDelete }: {
           <Link role="menuitem" href={`/productos/${product.id}/editar`} className={`${item} text-kr-navy`}>
             Editar
           </Link>
+          <button role="menuitem" type="button" onClick={onStock} className={`${item} text-kr-navy`}>
+            Contar stock
+          </button>
           <button role="menuitem" type="button" onClick={onDelete} className={`${item} text-kr-orange-dark`}>
             Eliminar
           </button>

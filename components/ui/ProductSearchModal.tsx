@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { products, Product } from '@/lib/api';
 import { MagnifyingGlass, Plus, X } from '@phosphor-icons/react';
 import { money } from '@/lib/format';
+import { textoStock } from '@/components/stock/cantidad';
 
 interface Props {
   onSelect: (product: Product) => void;
@@ -131,7 +132,7 @@ export default function ProductSearchModal({ onSelect, onClose, onCreateNew }: P
                 <div className="min-w-0 flex-1">
                   <p className="font-extrabold text-kr-navy leading-snug break-words">{product.title}</p>
                   <p className="text-xs font-bold text-kr-muted">
-                    Stock: {product.stock}
+                    {textoStock(product)}
                     {product.barcode ? ` · ${product.barcode}` : ''}
                   </p>
                 </div>

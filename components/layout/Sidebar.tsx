@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { GearSix, Package, Tag, Image as ImageIcon, CashRegister, Truck, ChartBar, SignOut, Users, List, X, ShoppingBag, Bicycle, Lightbulb, DotsThreeOutline, type Icon } from '@phosphor-icons/react';
+import { GearSix, Package, Tag, Image as ImageIcon, CashRegister, Truck, ChartBar, SignOut, Users, List, X, ShoppingBag, Bicycle, Lightbulb, DotsThreeOutline, ClipboardText, type Icon } from '@phosphor-icons/react';
 import { removeToken, getToken } from '@/lib/auth';
 import { clientes, pedidos, sugerencias } from '@/lib/api';
 
@@ -22,6 +22,7 @@ const NAV: { href: string; label: string; icon: Icon; key?: string }[] = [
   { href: '/pedidos',       label: 'Pedidos',       icon: ShoppingBag,  key: 'F4' },
   { href: '/reportes',      label: 'Reportes',      icon: ChartBar,     key: 'F8' },
   { href: '/productos',     label: 'Productos',     icon: Package,      key: 'F5' },
+  { href: '/stock',         label: 'Stock',         icon: ClipboardText },
   { href: '/categorias',    label: 'Categorías',    icon: Tag,          key: 'F9' },
   { href: '/distribuidoras', label: 'Distribuidoras', icon: Truck,      key: 'F6' },
   { href: '/clientes',      label: 'Clientes',      icon: Users,        key: 'F7' },

@@ -39,7 +39,10 @@ export interface Product {
   title: string;
   description: string;
   price: string;
-  stock: number;
+  stock: number; // solo vale si stockDesde no es null (ver components/stock/cantidad.ts)
+  stockDesde: string | null;
+  stockContadoAt: string | null;
+  unidadesPorBulto: number | null;
   imageUrl: string;
   quantity: number | null;
   unit: string | null;
@@ -48,6 +51,18 @@ export interface Product {
   isActive: boolean;
   categoryId: string | null;
   category: Category | null;
+  createdAt: string;
+}
+
+export type EstadoStock = 'sin_contar' | 'por_verificar' | 'contados' | 'agotados';
+export type StockMovimientoTipo =
+  | 'CONTEO' | 'INICIO_FACTURA' | 'COMPRA' | 'CORRECCION_FACTURA' | 'VENTA' | 'CONSUMO' | 'DEVOLUCION';
+
+export interface StockMovimiento {
+  id: string;
+  tipo: StockMovimientoTipo;
+  cantidad: number;
+  stockResultante: number;
   createdAt: string;
 }
 
@@ -84,6 +99,18 @@ export const categories = {
   create:  (form: FormData) => request<Category>('/categories', { method: 'POST', body: form }),
   update:  (id: string, form: FormData) => request<Category>(`/categories/${id}`, { method: 'PUT', body: form }),
   delete:  (id: string) => request<void>(`/categories/${id}`, { method: 'DELETE' }),
+};
+
+export const stock = {
+  getAll: (params: { search?: string; categoryId?: string; estado?: EstadoStock; page?: number; limit?: number } = {}) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v) qs.set(k, String(v));
+    return request<PaginatedResponse<Product> & { resumen: Record<'todos' | EstadoStock, number> }>(`/stock?${qs}`);
+  },
+  movimientos: (productId: string) => request<StockMovimiento[]>(`/stock/${productId}/movimientos`),
+  // "hay N": pisa el stock con lo contado. activar = además lo vuelve a activar en la tienda
+  contar: (productId: string, data: { cantidad: number; unidadesPorBulto?: number; activar?: boolean }) =>
+    request<Product>(`/stock/${productId}/contar`, { method: 'POST', body: JSON.stringify(data) }),
 };
 
 export const products = {

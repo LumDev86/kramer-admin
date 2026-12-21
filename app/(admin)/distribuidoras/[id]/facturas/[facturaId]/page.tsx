@@ -115,7 +115,8 @@ function FacturaEditor() {
     onSuccess: () => {
       invalidate();
       qc.invalidateQueries({ queryKey: ['products'] });
-      toast.show('Factura confirmada: se actualizaron los costos');
+      qc.invalidateQueries({ queryKey: ['stock'] });
+      toast.show('Factura confirmada: se actualizaron los costos y el stock');
       router.push(`/distribuidoras/${id}`);
     },
     onError: (err: any) => toast.show(err.message ?? 'No se pudo confirmar la factura', 'error'),

@@ -48,7 +48,6 @@ export default function NuevoProductoManualForm({
       fd.append('title', title.trim());
       fd.append('description', title.trim());
       fd.append('price', form.price);
-      fd.append('stock', '0');
       if (form.quantity) fd.append('quantity', form.quantity);
       if (form.unit) fd.append('unit', form.unit);
       if (form.categoryId) fd.append('categoryId', form.categoryId);

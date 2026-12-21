@@ -217,7 +217,7 @@ export default function PedidoDetallePage() {
                     )}
                     {editable && item.productId && item.product && (
                       <span className="mt-1.5 block">
-                        <ActivarProducto productId={item.productId} title={item.name} isActive={item.product.isActive} />
+                        <ActivarProducto productId={item.productId} title={item.name} isActive={item.product.isActive} pedirStock />
                       </span>
                     )}
                   </span>

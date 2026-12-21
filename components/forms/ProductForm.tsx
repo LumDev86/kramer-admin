@@ -16,6 +16,9 @@ import StickyActionBar from '@/components/ui/StickyActionBar';
 import { buttonClasses } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 import PrecioCard from '@/components/productos/PrecioCard';
+import CantidadStock from '@/components/stock/CantidadStock';
+import StockModal from '@/components/stock/StockModal';
+import { cantidadVacia, leerCantidad, textoStock } from '@/components/stock/cantidad';
 import { useFotoDeBusqueda } from '@/lib/useFotoDeBusqueda';
 
 interface Props {
@@ -39,6 +42,8 @@ export default function ProductForm({ product }: Props) {
     barcode:     product?.barcode                      ?? '',
     isActive:    product?.isActive                     ?? true,
   });
+  const [cantidad, setCantidad] = useState(() => cantidadVacia());
+  const [contando, setContando] = useState(false);
   const [image, setImage] = useState<File | null>(null);
   const { aiImageUrl, setAiImageUrl, fotoBuscada, uploadKey, bajandoFoto, elegirFoto } = useFotoDeBusqueda(setImage);
   const [imageSearchResults, setImageSearchResults] = useState<ImageSearchResult[] | null>(null);
@@ -56,6 +61,11 @@ export default function ProductForm({ product }: Props) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const inicial = leerCantidad(cantidad);
+    if (inicial.error) {
+      toast.show(`Stock: ${inicial.error}`, 'error');
+      return;
+    }
     setLoading(true);
     try {
       const fd = new FormData();
@@ -63,7 +73,7 @@ export default function ProductForm({ product }: Props) {
       fd.append('description', form.description);
       fd.append('price',       form.price);
       fd.append('cost',        form.cost);
-      if (!isEdit) fd.append('stock', '0');
+      if (!isEdit && inicial.total !== null) fd.append('stockInicial', String(inicial.total));
       if (form.categoryId) fd.append('categoryId', form.categoryId);
       if (form.quantity)   fd.append('quantity',   form.quantity);
       if (form.unit)       fd.append('unit',        form.unit);
@@ -299,6 +309,25 @@ export default function ProductForm({ product }: Props) {
         <div className="flex min-w-0 flex-col gap-4">
           <PrecioCard cost={form.cost} price={form.price} onCost={(v) => set('cost', v)} onPrice={(v) => set('price', v)} />
 
+          <Card aria-labelledby="h-stock">
+            <CardTitle id="h-stock">Stock</CardTitle>
+            {product ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="min-w-0 flex-1 text-sm font-bold text-kr-muted">{textoStock(product)}</p>
+                <button type="button" onClick={() => setContando(true)} className={buttonClasses('secondary', 'md')}>
+                  Contar stock
+                </button>
+              </div>
+            ) : (
+              <>
+                <p className="-mt-2 text-[13px] font-bold text-kr-muted">
+                  Opcional. Si lo vas a cargar con una factura, dejalo vacío: la factura lo suma sola.
+                </p>
+                <CantidadStock value={cantidad} onChange={setCantidad} />
+              </>
+            )}
+          </Card>
+
           <Card aria-labelledby="h-visible">
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
@@ -329,6 +358,10 @@ export default function ProductForm({ product }: Props) {
           {loading ? 'Guardando…' : isEdit ? 'Guardar cambios' : 'Crear producto'}
         </button>
       </StickyActionBar>
+
+      {contando && product && (
+        <StockModal productId={product.id} title={product.title} modo="contar" onClose={() => setContando(false)} />
+      )}
 
       {confirmDelete && product && (
         <ConfirmModal
