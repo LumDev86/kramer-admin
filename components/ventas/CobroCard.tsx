@@ -111,8 +111,8 @@ export default function CobroCard({
           title="Consumo interno: todavía no disponible"
           className="flex min-h-12 min-w-0 cursor-not-allowed flex-col items-center justify-center rounded-xl border-[1.5px] border-dashed border-kr-line bg-kr-paper text-[13px] font-extrabold leading-tight text-kr-muted"
         >
-          Consumo
-          <small className="text-[11px] font-bold">interno</small>
+          <span className="text-[11px]">Consumo interno</span>
+          <small className="text-[11px] font-bold">F4</small>
         </button>
       </div>
 

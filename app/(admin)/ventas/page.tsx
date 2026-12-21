@@ -472,6 +472,28 @@ export default function VentasPage() {
   const handleF3Ref = useRef(handleF3);
   handleF3Ref.current = handleF3;
 
+  // F4 = "consumo interno" (todavía sin función: solo avisa). Con productos en el ticket la tecla
+  // es de Ventas; sin productos devuelve false y sigue llevando a Pedidos (ver Sidebar).
+  const handleF4 = () => {
+    if (!activeSale || activeSale.items.length === 0) return false;
+    if (!anyModalOpen && !payMutation.isPending) setPayError('Consumo interno todavía no está disponible.');
+    return true;
+  };
+  const handleF4Ref = useRef(handleF4);
+  handleF4Ref.current = handleF4;
+
+  // en captura para llegar antes que el Sidebar, que con F4 cambia de sección
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key !== 'F4' || e.altKey || e.ctrlKey || e.shiftKey || e.metaKey) return;
+      if (!handleF4Ref.current()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', handler, true);
+    return () => window.removeEventListener('keydown', handler, true);
+  }, []);
+
   if (sessionLoading) {
     return <div className="w-8 h-8 border-4 border-kr-orange border-t-transparent rounded-full animate-spin" />;
   }

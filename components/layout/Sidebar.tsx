@@ -11,7 +11,8 @@ import { clientes, pedidos, sugerencias } from '@/lib/api';
 
 // las secciones más usadas tienen una tecla F para entrar con una sola tecla, sin mouse. F1, F2
 // y F10 no se usan acá porque ya son de Ventas (crédito, efectivo, buscar). F3 trae a Ventas y,
-// ya estando ahí, es el cobro por PedidosYa. F11/F12 se dejan para el navegador (pantalla
+// ya estando ahí, es el cobro por PedidosYa; F4, en Ventas con productos en el ticket, es consumo
+// interno. F11/F12 se dejan para el navegador (pantalla
 // completa, herramientas de desarrollo). F5 deja de recargar la página (se recarga igual con
 // Ctrl+R). Una letra sola no sirve: el lector de código de barras "tipea" y cambiaría de sección
 // en medio de un escaneo.
