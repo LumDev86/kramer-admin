@@ -15,6 +15,8 @@ interface Props {
   onClickEfectivo: () => void;
   onClickCredito: () => void;
   onClickPeya: () => void;
+  esConsumo: boolean;
+  onClickConsumo: () => void;
   onFocusPayment: () => void;
   selectedCliente: Cliente | null;
   onOpenClienteSearch: () => void;
@@ -29,6 +31,7 @@ interface Props {
   efectivoBtnRef: RefObject<HTMLButtonElement | null>;
   creditoBtnRef: RefObject<HTMLButtonElement | null>;
   peyaBtnRef: RefObject<HTMLButtonElement | null>;
+  consumoBtnRef: RefObject<HTMLButtonElement | null>;
   payButtonRef: RefObject<HTMLButtonElement | null>;
 }
 
@@ -50,6 +53,8 @@ export default function CobroCard({
   onClickEfectivo,
   onClickCredito,
   onClickPeya,
+  esConsumo,
+  onClickConsumo,
   onFocusPayment,
   selectedCliente,
   onOpenClienteSearch,
@@ -64,11 +69,12 @@ export default function CobroCard({
   efectivoBtnRef,
   creditoBtnRef,
   peyaBtnRef,
+  consumoBtnRef,
   payButtonRef,
 }: Props) {
-  const isCash = paymentMethod === 'CASH';
-  const isCredit = paymentMethod === 'CREDIT';
-  const isPeya = paymentMethod === 'PEDIDOSYA';
+  const isCash = !esConsumo && paymentMethod === 'CASH';
+  const isCredit = !esConsumo && paymentMethod === 'CREDIT';
+  const isPeya = !esConsumo && paymentMethod === 'PEDIDOSYA';
   const methodCls = (on: boolean) =>
     `flex min-h-12 min-w-0 flex-col items-center justify-center rounded-xl text-[13px] font-extrabold leading-tight outline-none transition-colors focus-visible:shadow-[0_0_0_3px_#FFC61A] ${
       on ? 'bg-kr-yellow-soft border-2 border-kr-navy shadow-pop-sm' : 'bg-white border-[1.5px] border-kr-line hover:border-kr-navy/40'
@@ -104,17 +110,17 @@ export default function CobroCard({
           PedidosYa
           <small className="text-[11px] font-bold text-kr-muted">F3</small>
         </button>
-        {/* sin función todavía: falta definir con el dueño cómo se registra (no es una venta) */}
-        <button
-          type="button"
-          disabled
-          title="Consumo interno: todavía no disponible"
-          className="flex min-h-12 min-w-0 cursor-not-allowed flex-col items-center justify-center rounded-xl border-[1.5px] border-dashed border-kr-line bg-kr-paper text-[13px] font-extrabold leading-tight text-kr-muted"
-        >
+        <button ref={consumoBtnRef} type="button" onClick={onClickConsumo} onFocus={onFocusPayment} aria-pressed={esConsumo} className={methodCls(esConsumo)}>
           <span className="text-[11px]">Consumo interno</span>
-          <small className="text-[11px] font-bold">F4</small>
+          <small className="text-[11px] font-bold text-kr-muted">F4</small>
         </button>
       </div>
+
+      {esConsumo && (
+        <p className="col-span-2 rounded-xl bg-kr-paper px-3 py-2.5 text-sm font-bold text-kr-muted xl:order-2 xl:col-span-3">
+          Descuenta el stock y queda registrado aparte. No suma a las ventas, la caja ni la ganancia.
+        </p>
+      )}
 
       {isCash && (
         <>
@@ -187,7 +193,9 @@ export default function CobroCard({
         className={buttonClasses('success', 'lg', 'col-span-2 w-full min-h-13 xl:order-1 xl:col-span-1 text-lg xl:text-base 2xl:text-lg outline-none focus-visible:shadow-[0_0_0_3px_#FFC61A]')}
       >
         {paying
-          ? 'Cobrando...'
+          ? esConsumo ? 'Registrando...' : 'Cobrando...'
+          : esConsumo
+          ? <>Registrar consumo interno <kbd className="hidden sm:inline font-sans text-xs opacity-70">F4</kbd></>
           : isCredit && !selectedCliente
           ? 'Elegí un cliente (F1)'
           : <>Cobrar {money(total)} {isCash ? 'en efectivo' : isCredit ? 'a crédito' : 'por PedidosYa'} <kbd className="hidden sm:inline font-sans text-xs opacity-70">{isCash || isCredit ? 'F2' : 'F3'}</kbd></>}

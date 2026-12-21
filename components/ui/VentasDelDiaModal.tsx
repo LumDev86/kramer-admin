@@ -60,6 +60,8 @@ export default function VentasDelDiaModal({ currentSessionId, onClose }: Props) 
   const cobrado = (canal: SaleWithCliente['channel']) =>
     ventas.filter((s) => s.status === 'PAID' && s.channel === canal).reduce((sum, s) => sum + Number(s.total), 0);
   const porCanal = { local: cobrado('POS'), app: cobrado('DELIVERY'), peya: cobrado('PEDIDOSYA') };
+  // no es una venta: se muestra aparte y no entra en ningún total
+  const consumoInterno = ventas.filter((s) => s.status === 'CONSUMO').reduce((sum, s) => sum + Number(s.total), 0);
   const selected = ventas.find((s) => s.id === selectedSaleId) ?? null;
 
   useEffect(() => {
@@ -103,7 +105,9 @@ export default function VentasDelDiaModal({ currentSessionId, onClose }: Props) 
     .filter((item) => !item.productId && item.name === 'Envío')
     .reduce((sum, item) => sum + Number(item.subtotal), 0);
 
-  const editable = !!selected &&selected.status === 'PAID' && selected.cashSessionId === currentSessionId;
+  const esConsumo = selected?.status === 'CONSUMO';
+  const cerrado = selected?.status === 'PAID' || esConsumo;
+  const editable = !!selected && cerrado && selected.cashSessionId === currentSessionId;
 
   const moverFecha = (dias: number) =>
     setFecha((d) => { const n = new Date(d); n.setDate(n.getDate() + dias); return n; });
@@ -168,6 +172,7 @@ export default function VentasDelDiaModal({ currentSessionId, onClose }: Props) 
                   const credito = sale.paymentMethod === 'CREDIT';
                   const envio = sale.channel === 'DELIVERY';
                   const peya = sale.channel === 'PEDIDOSYA';
+                  const consumo = sale.status === 'CONSUMO';
                   return (
                     <button
                       type="button"
@@ -195,6 +200,7 @@ export default function VentasDelDiaModal({ currentSessionId, onClose }: Props) 
                           </span>
                         )}
                         {peya && <span className={`text-[11px] font-extrabold ${cancelled ? 'text-kr-muted/75' : 'text-kr-orange-dark'}`}>PedidosYa</span>}
+                        {consumo && <span className="text-[11px] font-extrabold text-kr-muted">Consumo</span>}
                         {credito && !cancelled && <span className="text-[11px] font-extrabold text-kr-blue">Crédito</span>}
                         {cancelled && <span className="text-[11px] font-extrabold text-kr-orange-dark">Cancelado</span>}
                       </span>
@@ -204,7 +210,7 @@ export default function VentasDelDiaModal({ currentSessionId, onClose }: Props) 
                           alinear a la derecha dejaba el valor mucho más corrido hacia la
                           izquierda que el label, aunque el borde derecho coincidiera */}
                       <span className={`whitespace-nowrap font-bold ${cancelled ? 'text-kr-muted/75' : 'text-kr-muted'}`}>{horaOf(sale)}</span>
-                      <span className={`text-right font-extrabold tabular-nums whitespace-nowrap ${cancelled ? 'text-kr-muted/75 line-through' : 'text-kr-navy'}`}>
+                      <span className={`text-right font-extrabold tabular-nums whitespace-nowrap ${cancelled ? 'text-kr-muted/75 line-through' : consumo ? 'text-kr-muted' : 'text-kr-navy'}`}>
                         {money(sale.total)}
                       </span>
                     </button>
@@ -216,6 +222,12 @@ export default function VentasDelDiaModal({ currentSessionId, onClose }: Props) 
             {ventas.length > 0 && (
               <div className="flex-shrink-0 border-t border-kr-line">
                 <TotalPorCanal titulo="Vendido en el día" ventas={porCanal} conPeya={conPeya} onConPeya={setConPeya} />
+                {consumoInterno > 0 && (
+                  <p className="flex justify-between gap-3 border-t border-dashed border-kr-line bg-kr-paper px-3 py-2 text-sm font-bold text-kr-muted">
+                    <span>Consumo interno (no suma)</span>
+                    <span className="font-extrabold tabular-nums">{money(consumoInterno)}</span>
+                  </p>
+                )}
               </div>
             )}
             <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-kr-line bg-kr-paper flex-shrink-0">
@@ -268,6 +280,7 @@ export default function VentasDelDiaModal({ currentSessionId, onClose }: Props) 
                       </Chip>
                     )}
                     {selected.channel === 'PEDIDOSYA' && <Chip tone="info">PedidosYa</Chip>}
+                    {esConsumo && <Chip tone="info">Consumo interno</Chip>}
                     {selected.status === 'CANCELLED' && <Chip tone="bad">Cancelado</Chip>}
                     {selected.paymentMethod === 'CREDIT' && selected.status !== 'CANCELLED' && <Chip tone="info">Crédito</Chip>}
                   </div>
@@ -323,9 +336,9 @@ export default function VentasDelDiaModal({ currentSessionId, onClose }: Props) 
                         </p>
                       )}
                     </div>
-                    <p className="text-sm font-bold text-kr-muted">
+                    {!esConsumo && <p className="text-sm font-bold text-kr-muted">
                       Pagó con: <span className="font-extrabold text-kr-navy">{selected.paymentMethod ? PAYMENT_METHOD_LABELS[selected.paymentMethod] : '—'}</span>
-                    </p>
+                    </p>}
                   </div>
 
                   <div className="flex flex-col gap-2 sm:flex-row">
@@ -345,10 +358,10 @@ export default function VentasDelDiaModal({ currentSessionId, onClose }: Props) 
                       disabled={!editable}
                       className={buttonClasses('danger', 'md', 'flex-1')}
                     >
-                      Cancelar venta
+                      {esConsumo ? 'Cancelar consumo' : 'Cancelar venta'}
                     </button>
                   </div>
-                  {selected.status === 'PAID' && selected.cashSessionId !== currentSessionId && (
+                  {cerrado && selected.cashSessionId !== currentSessionId && (
                     <p className="text-xs font-bold text-kr-muted text-center">
                       El turno de caja de este ticket ya está cerrado: no se puede modificar.
                     </p>
@@ -363,8 +376,10 @@ export default function VentasDelDiaModal({ currentSessionId, onClose }: Props) 
 
     {toCancel && (
       <ConfirmModal
-        message="¿Cancelar este ticket ya cobrado? Se repondrá el stock de sus productos y dejará de contar en las ventas del turno."
-        confirmLabel="Cancelar venta"
+        message={toCancel.status === 'CONSUMO'
+          ? '¿Cancelar este consumo interno? Se repondrá el stock de sus productos.'
+          : '¿Cancelar este ticket ya cobrado? Se repondrá el stock de sus productos y dejará de contar en las ventas del turno.'}
+        confirmLabel={toCancel.status === 'CONSUMO' ? 'Cancelar consumo' : 'Cancelar venta'}
         error={actionError}
         loading={cancelMutation.isPending}
         onConfirm={() => cancelMutation.mutate(toCancel.id)}
@@ -374,7 +389,7 @@ export default function VentasDelDiaModal({ currentSessionId, onClose }: Props) 
 
     {toRemoveItem && (
       <ConfirmModal
-        message="¿Quitar este producto del ticket? Se repondrá su stock y se descontará del total cobrado."
+        message={`¿Quitar este producto del ticket? Se repondrá su stock y se descontará del total${toRemoveItem.sale.status === 'CONSUMO' ? '' : ' cobrado'}.`}
         confirmLabel="Devolver artículo"
         error={actionError}
         loading={removeItemMutation.isPending}

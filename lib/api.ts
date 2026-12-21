@@ -181,7 +181,8 @@ export const config = {
     request<StoreConfig>('/config/ubicacion', { method: 'PUT', body: JSON.stringify({ lat, lng }) }),
 };
 
-export type SaleStatus = 'OPEN' | 'PAID' | 'CANCELLED';
+// CONSUMO = consumo interno (negocio o casa): descuenta stock pero no es una venta
+export type SaleStatus = 'OPEN' | 'PAID' | 'CANCELLED' | 'CONSUMO';
 export type PaymentMethod = 'CASH' | 'TRANSFER' | 'CREDIT' | 'PEDIDOSYA';
 
 export interface SaleItem {
@@ -242,6 +243,7 @@ export const sales = {
     request<Sale>(`/sales/${saleId}/items/${itemId}`, { method: 'DELETE' }),
   pay: (saleId: string, data: { paymentMethod: PaymentMethod; paidAmount?: number; clienteId?: string }) =>
     request<Sale>(`/sales/${saleId}/pay`, { method: 'POST', body: JSON.stringify(data) }),
+  consumoInterno: (saleId: string) => request<Sale>(`/sales/${saleId}/consumo-interno`, { method: 'POST' }),
   ticketPdfUrl: (saleId: string) => `${API_URL}/sales/${saleId}/ticket.pdf`,
   cancel: (saleId: string) => request<Sale>(`/sales/${saleId}/cancel`, { method: 'POST' }),
   getSummaryRange: (from: string, to: string) =>
@@ -760,6 +762,8 @@ export interface Reporte {
   };
   productosConAumento: ProductoAumentadoReporte[];
   fiado: { otorgado: number; cobrado: number };
+  // al precio de venta; no resta de las ventas ni de la ganancia
+  consumoInterno: { total: number; count: number };
   cortesDeCaja: CashSession[];
 }
 

@@ -342,6 +342,16 @@ export default function ReportesPage() {
                   </button>
                 )}
               </Card>
+              <Card className="print:break-inside-avoid">
+                <CardTitle>Consumo interno</CardTitle>
+                <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="font-display text-3xl tabular-nums">{money(data.consumoInterno.total)}</span>
+                  <span className="text-sm font-extrabold text-kr-muted">
+                    en {data.consumoInterno.count} {data.consumoInterno.count === 1 ? 'registro' : 'registros'}, a precio de venta
+                  </span>
+                </p>
+                <p className="text-xs font-bold text-kr-muted">Dato aparte: no resta de las ventas ni de la ganancia.</p>
+              </Card>
             </div>
           </section>
 

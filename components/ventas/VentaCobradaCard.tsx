@@ -5,7 +5,7 @@ import { sales } from '@/lib/api';
 import { money, waLink } from '@/lib/format';
 
 interface Props {
-  lastPaidSale: { id: string; total: string; telefonoSugerido: string };
+  lastPaidSale: { id: string; total: string; telefonoSugerido: string; consumo?: boolean };
   sendWaOpen: boolean;
   waPhone: string;
   onWaPhoneChange: (v: string) => void;
@@ -22,13 +22,13 @@ export default function VentaCobradaCard({
   onDismiss,
 }: Props) {
   return (
-    <section aria-label="Venta cobrada" className="flex flex-1 flex-col justify-center gap-3 rounded-2xl border-[1.5px] border-kr-green-dark/30 bg-kr-green-soft p-4 animate-fadeIn">
+    <section aria-label={lastPaidSale.consumo ? 'Consumo interno registrado' : 'Venta cobrada'} className="flex flex-1 flex-col justify-center gap-3 rounded-2xl border-[1.5px] border-kr-green-dark/30 bg-kr-green-soft p-4 animate-fadeIn">
       <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full border-2 border-kr-navy bg-kr-green">
           <Check size={20} weight="bold" className="text-kr-navy" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-extrabold text-kr-green-dark">Venta cobrada</p>
+          <p className="font-extrabold text-kr-green-dark">{lastPaidSale.consumo ? 'Consumo interno registrado' : 'Venta cobrada'}</p>
           <p className="font-display text-2xl leading-none tabular-nums">{money(lastPaidSale.total)}</p>
         </div>
         <button type="button" onClick={onDismiss} aria-label="Cerrar aviso" className="flex h-10 w-10 items-center justify-center rounded-xl text-kr-muted hover:bg-white/60 hover:text-kr-navy">
@@ -36,7 +36,9 @@ export default function VentaCobradaCard({
         </button>
       </div>
 
-      {!sendWaOpen ? (
+      {lastPaidSale.consumo ? (
+        <p className="text-sm font-bold text-kr-muted">Se descontó del stock. Lo ves en Ventas del día.</p>
+      ) : !sendWaOpen ? (
         <button
           type="button"
           onClick={onOpenSendWa}

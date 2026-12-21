@@ -25,6 +25,7 @@ const KEY_HELP: [string[], string][] = [
   [['F2'], 'Efectivo'],
   [['F1'], 'Crédito'],
   [['F3'], 'PedidosYa'],
+  [['F4'], 'Consumo interno'],
   [['F10'], 'Buscar producto'],
   [['Tab'], 'Cambiar de sección'],
   [['↑', '↓'], 'Moverse en el carrito'],
@@ -46,6 +47,8 @@ export default function VentasPage() {
   const [toCancel, setToCancel] = useState<Sale | null>(null);
   // PedidosYa va aparte y por ticket (ids): así no queda elegido para la venta siguiente
   const [ticketsPeya, setTicketsPeya] = useState<string[]>([]);
+  // igual que PedidosYa, se recuerda por ticket: el siguiente arranca como venta normal
+  const [ticketsConsumo, setTicketsConsumo] = useState<string[]>([]);
   const [metodoLocal, setMetodoLocal] = useState<'CASH' | 'CREDIT'>('CASH');
   const [paidAmount, setPaidAmount] = useState('');
   const [clienteSearchOpen, setClienteSearchOpen] = useState(false);
@@ -59,7 +62,7 @@ export default function VentasPage() {
   // sumar o no PedidosYa en los totales del cierre de caja
   const [conPeya, setConPeya] = useState(true);
   const [closeResult, setCloseResult] = useState<CashSession | null>(null);
-  const [lastPaidSale, setLastPaidSale] = useState<{ id: string; total: string; telefonoSugerido: string } | null>(null);
+  const [lastPaidSale, setLastPaidSale] = useState<{ id: string; total: string; telefonoSugerido: string; consumo?: boolean } | null>(null);
   const [sendWaOpen, setSendWaOpen] = useState(false);
   const [waPhone, setWaPhone] = useState('');
   const [ventasDelDiaOpen, setVentasDelDiaOpen] = useState(false);
@@ -71,6 +74,7 @@ export default function VentasPage() {
   const efectivoBtnRef = useRef<HTMLButtonElement>(null);
   const creditoBtnRef = useRef<HTMLButtonElement>(null);
   const peyaBtnRef = useRef<HTMLButtonElement>(null);
+  const consumoBtnRef = useRef<HTMLButtonElement>(null);
   const payButtonRef = useRef<HTMLButtonElement>(null);
 
   const { data: openSales } = useQuery({ queryKey: ['sales', 'open'], queryFn: sales.getOpen });
@@ -108,6 +112,7 @@ export default function VentasPage() {
   const tickets = openSales ?? [];
   const activeSale = tickets.find((s) => s.id === activeSaleId) ?? tickets[0] ?? null;
   const esPeya = !!activeSale && ticketsPeya.includes(activeSale.id);
+  const esConsumo = !!activeSale && ticketsConsumo.includes(activeSale.id);
   const paymentMethod: PaymentMethod = esPeya ? 'PEDIDOSYA' : metodoLocal;
 
   useEffect(() => {
@@ -157,12 +162,13 @@ export default function VentasPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['sales', 'open'] }),
   });
 
-  const elegirMetodo = (metodo: 'CASH' | 'CREDIT' | 'PEDIDOSYA') => {
-    if (!activeSale || payMutation.isPending) return;
+  const elegirMetodo = (metodo: 'CASH' | 'CREDIT' | 'PEDIDOSYA' | 'CONSUMO') => {
+    if (!activeSale || cobrando) return;
     const { id } = activeSale;
     setPayError('');
-    if (metodo !== 'PEDIDOSYA') setMetodoLocal(metodo);
+    if (metodo === 'CASH' || metodo === 'CREDIT') setMetodoLocal(metodo);
     setTicketsPeya((ids) => [...ids.filter((t) => t !== id), ...(metodo === 'PEDIDOSYA' ? [id] : [])]);
+    setTicketsConsumo((ids) => [...ids.filter((t) => t !== id), ...(metodo === 'CONSUMO' ? [id] : [])]);
   };
 
   const removeItemMutation = useMutation({
@@ -181,7 +187,7 @@ export default function VentasPage() {
     setSection(next);
     if (next === 'scan') scanInputRef.current?.focus();
     else if (next === 'cart') cartContainerRef.current?.focus();
-    else if (next === 'payment') (esPeya ? peyaBtnRef : paymentMethod === 'CREDIT' ? creditoBtnRef : efectivoBtnRef).current?.focus();
+    else if (next === 'payment') (esConsumo ? consumoBtnRef : esPeya ? peyaBtnRef : paymentMethod === 'CREDIT' ? creditoBtnRef : efectivoBtnRef).current?.focus();
     else if (next === 'confirm') payButtonRef.current?.focus();
   };
   const cycleSectionRef = useRef(cycleSection);
@@ -255,6 +261,23 @@ export default function VentasPage() {
     },
     onError: (err: any) => setPayError(err.message ?? 'Error al cobrar'),
   });
+
+  // consumo interno: descuenta stock pero no es una venta (no toca caja, ventas ni ganancia)
+  const consumoMutation = useMutation({
+    mutationFn: (saleId: string) => sales.consumoInterno(saleId),
+    onSuccess: (sale) => {
+      qc.invalidateQueries({ queryKey: ['sales', 'open'] });
+      qc.invalidateQueries({ queryKey: ['sales', 'by-date'] });
+      qc.invalidateQueries({ queryKey: ['reportes'] });
+      setLastPaidSale({ id: sale.id, total: sale.total, telefonoSugerido: '', consumo: true });
+      setActiveSaleId(null);
+      setPaidAmount('');
+      setSelectedCliente(null);
+      setPayError('');
+    },
+    onError: (err: Error) => setPayError(err.message || 'Error al registrar el consumo'),
+  });
+  const cobrando = payMutation.isPending || consumoMutation.isPending;
 
   const ensureActiveSale = async (): Promise<string> => {
     if (activeSale) return activeSale.id;
@@ -408,13 +431,18 @@ export default function VentasPage() {
   const canPay =
     !!activeSale &&
     activeSale.items.length > 0 &&
-    (paymentMethod === 'CASH' ? paidAmountNumber >= total
+    (esConsumo ? true
+      : paymentMethod === 'CASH' ? paidAmountNumber >= total
       : paymentMethod === 'CREDIT' ? !!selectedCliente
       : true);
 
   const handlePay = () => {
-    if (!activeSale) return;
+    if (!activeSale || cobrando) return;
     setPayError('');
+    if (esConsumo) {
+      consumoMutation.mutate(activeSale.id);
+      return;
+    }
     payMutation.mutate({
       saleId: activeSale.id,
       data: {
@@ -429,7 +457,7 @@ export default function VentasPage() {
   // hay uno elegido de antes, no auto-cobra — que lo confirme a propósito con F2).
   const handleF1 = () => {
     if (clienteSearchOpen || productSearchOpen) return; // mientras un buscador está abierto, dejamos que sus propios atajos manden
-    if (!activeSale || activeSale.items.length === 0 || payMutation.isPending) return;
+    if (!activeSale || activeSale.items.length === 0 || cobrando) return;
     elegirMetodo('CREDIT');
     if (!selectedCliente) setClienteSearchOpen(true);
   };
@@ -438,18 +466,17 @@ export default function VentasPage() {
 
   // F2 = "cobrar en efectivo": si está elegido PedidosYa, o estábamos en medio de un cobro a
   // crédito con cliente elegido, F2 lo confirma tal cual (no lo pisa); si no, cobra en efectivo directo sin
-  // depender de qué botón haya quedado tildado antes.
+  // depender de qué botón haya quedado tildado antes (tampoco confirma un consumo interno: eso es F4).
   const handleF2 = () => {
     if (clienteSearchOpen || productSearchOpen) return; // mientras un buscador está abierto, dejamos que sus propios atajos manden
-    if (!activeSale || activeSale.items.length === 0 || payMutation.isPending) return;
+    if (!activeSale || activeSale.items.length === 0 || cobrando) return;
 
-    if (esPeya || (paymentMethod === 'CREDIT' && selectedCliente)) {
+    if (!esConsumo && (esPeya || (paymentMethod === 'CREDIT' && selectedCliente))) {
       handlePay();
       return;
     }
 
-    setPayError('');
-    setMetodoLocal('CASH');
+    elegirMetodo('CASH');
     payMutation.mutate({
       saleId: activeSale.id,
       data: {
@@ -465,18 +492,20 @@ export default function VentasPage() {
   // demás secciones F3 sigue siendo la tecla para venir a Ventas (ver Sidebar).
   const handleF3 = () => {
     if (anyModalOpen) return;
-    if (!activeSale || activeSale.items.length === 0 || payMutation.isPending) return;
+    if (!activeSale || activeSale.items.length === 0 || cobrando) return;
     if (esPeya) handlePay();
     else elegirMetodo('PEDIDOSYA');
   };
   const handleF3Ref = useRef(handleF3);
   handleF3Ref.current = handleF3;
 
-  // F4 = "consumo interno" (todavía sin función: solo avisa). Con productos en el ticket la tecla
-  // es de Ventas; sin productos devuelve false y sigue llevando a Pedidos (ver Sidebar).
-  const handleF4 = () => {
+  // F4 = "consumo interno": la primera vez lo elige y la segunda lo registra. Con productos en el
+  // ticket la tecla es de Ventas; sin productos devuelve false y sigue llevando a Pedidos (ver Sidebar).
+  const handleF4 = (repetida: boolean) => {
     if (!activeSale || activeSale.items.length === 0) return false;
-    if (!anyModalOpen && !payMutation.isPending) setPayError('Consumo interno todavía no está disponible.');
+    if (anyModalOpen || repetida || cobrando) return true;
+    if (esConsumo) handlePay();
+    else elegirMetodo('CONSUMO');
     return true;
   };
   const handleF4Ref = useRef(handleF4);
@@ -486,7 +515,7 @@ export default function VentasPage() {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key !== 'F4' || e.altKey || e.ctrlKey || e.shiftKey || e.metaKey) return;
-      if (!handleF4Ref.current()) return;
+      if (!handleF4Ref.current(e.repeat)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
     };
@@ -561,6 +590,8 @@ export default function VentasPage() {
                 onClickEfectivo={() => elegirMetodo('CASH')}
                 onClickCredito={() => { elegirMetodo('CREDIT'); if (!selectedCliente) setClienteSearchOpen(true); }}
                 onClickPeya={() => elegirMetodo('PEDIDOSYA')}
+                esConsumo={esConsumo}
+                onClickConsumo={() => elegirMetodo('CONSUMO')}
                 onFocusPayment={() => setSection('payment')}
                 selectedCliente={selectedCliente}
                 onOpenClienteSearch={() => setClienteSearchOpen(true)}
@@ -570,11 +601,12 @@ export default function VentasPage() {
                 payError={payError}
                 onPay={handlePay}
                 canPay={canPay}
-                paying={payMutation.isPending}
+                paying={cobrando}
                 onFocusConfirm={() => setSection('confirm')}
                 efectivoBtnRef={efectivoBtnRef}
                 creditoBtnRef={creditoBtnRef}
                 peyaBtnRef={peyaBtnRef}
+                consumoBtnRef={consumoBtnRef}
                 payButtonRef={payButtonRef}
               />
             ) : (
