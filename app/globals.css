@@ -63,7 +63,9 @@ button:not(:disabled), a, [role="switch"], select, label[for] {
   to   { opacity: 1; transform: translateY(0); }
 }
 
-.animate-fadeIn  { animation: fadeIn  0.25s ease-out both; }
+/* backwards y no both: con both la página quedaba en su propia capa para siempre y, en el celular,
+   el encabezado y la barra de abajo tapaban las ventanas */
+.animate-fadeIn  { animation: fadeIn  0.25s ease-out backwards; }
 .animate-slideUp { animation: slideUp 0.3s  ease-out both; }
 
 @media print {

@@ -1,8 +1,16 @@
 import { getToken } from './auth';
+import { enPractica } from './practica/estado';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL!;
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  // modo práctica: responde con datos de ejemplo, sin llegar al server (ver lib/practica/api.ts)
+  if (enPractica()) {
+    const { responderPractica } = await import('./practica/api');
+    const respuesta = await responderPractica(path, options);
+    if (respuesta) return respuesta.data as T;
+  }
+
   const token = getToken();
   const headers: Record<string, string> = { ...(options.headers as Record<string, string>) };
 
@@ -111,6 +119,24 @@ export const stock = {
   // "hay N": pisa el stock con lo contado. activar = además lo vuelve a activar en la tienda
   contar: (productId: string, data: { cantidad: number; unidadesPorBulto?: number; activar?: boolean }) =>
     request<Product>(`/stock/${productId}/contar`, { method: 'POST', body: JSON.stringify(data) }),
+};
+
+export interface ComentarioGuia {
+  id: string;
+  guia: string;
+  paso: string | null;
+  texto: string;
+  leido: boolean;
+  createdAt: string;
+}
+
+// lo que deja quien hace un recorrido guiado (components/practica)
+export const comentariosGuia = {
+  getAll: (guia: string) => request<ComentarioGuia[]>(`/comentarios-guia?guia=${encodeURIComponent(guia)}`),
+  create: (data: { guia: string; paso?: string; texto: string }) =>
+    request<ComentarioGuia>('/comentarios-guia', { method: 'POST', body: JSON.stringify(data) }),
+  marcarLeido: (id: string, leido: boolean) =>
+    request<ComentarioGuia>(`/comentarios-guia/${id}`, { method: 'PATCH', body: JSON.stringify({ leido }) }),
 };
 
 export const products = {

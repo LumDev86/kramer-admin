@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import Image from 'next/image';
-import { Camera, CaretLeft, CaretRight, Package } from '@phosphor-icons/react';
-import { categories, products, stock, EstadoStock, Product } from '@/lib/api';
+import Link from 'next/link';
+import { Camera, CaretLeft, CaretRight, ChatText, GraduationCap, Package } from '@phosphor-icons/react';
+import { categories, comentariosGuia, products, stock, EstadoStock, Product } from '@/lib/api';
 import PageHeader from '@/components/ui/PageHeader';
 import SearchInput from '@/components/ui/SearchInput';
 import Segmented from '@/components/ui/Segmented';
@@ -14,6 +15,7 @@ import { inputClasses } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import StockModal from '@/components/stock/StockModal';
 import EscanerCamara, { hayEscaner } from '@/components/stock/EscanerCamara';
+import { enPractica, entrarEnPractica } from '@/lib/practica/estado';
 import { estadoStock, type EstadoProducto } from '@/components/stock/cantidad';
 
 const LIMIT = 30;
@@ -39,6 +41,7 @@ export default function StockPage() {
   const [page, setPage] = useState(1);
   const [elegido, setElegido] = useState<Pick<Product, 'id' | 'title'> | null>(null);
   const [camara, setCamara] = useState(false);
+  const practica = useSyncExternalStore(sinCambios, enPractica, () => false);
   const conCamara = useSyncExternalStore(sinCambios, hayEscaner, () => false);
 
   // espera a que se termine de tipear para no pedir una búsqueda por letra
@@ -55,6 +58,9 @@ export default function StockPage() {
     queryFn: () => stock.getAll({ search, categoryId, estado: filtro === 'todos' ? undefined : filtro, page, limit: LIMIT }),
     placeholderData: keepPreviousData,
   });
+
+  const { data: comentarios } = useQuery({ queryKey: ['comentarios-guia', 'stock'], queryFn: () => comentariosGuia.getAll('stock') });
+  const sinLeer = comentarios?.filter((c) => !c.leido).length ?? 0;
 
   const r = data?.resumen;
   const controlados = r ? r.todos - r.sin_contar : 0;
@@ -82,6 +88,22 @@ export default function StockPage() {
       <PageHeader
         title="Stock"
         subtitle={r ? `${controlados.toLocaleString('es-AR')} de ${r.todos.toLocaleString('es-AR')} productos con stock controlado` : undefined}
+        actions={
+          !practica && (
+            <>
+              {!!comentarios?.length && (
+                <Link href="/stock/comentarios" className={buttonClasses('secondary', 'md')}>
+                  <ChatText size={18} weight="bold" />
+                  Comentarios{sinLeer > 0 && ` · ${sinLeer} ${sinLeer === 1 ? 'nuevo' : 'nuevos'}`}
+                </Link>
+              )}
+              <button type="button" onClick={entrarEnPractica} className={buttonClasses('secondary', 'md')}>
+                <GraduationCap size={18} weight="bold" />
+                Practicar
+              </button>
+            </>
+          )
+        }
       />
 
       <form
