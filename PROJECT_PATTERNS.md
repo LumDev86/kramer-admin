@@ -51,20 +51,11 @@ Un solo componente para alta y edición: prop `x?: X` opcional (si viene, `isEdi
   - Fila (`FaltanteFila.tsx`, compartida): cantidad (`CeldaNumero`), distribuidora (cambiarla lo pasa a la lista de otra) y ✕ (el producto sigue desactivado). Query `['faltantes']` / `['faltantes', distribuidorId]` con `staleTime: 0` (`providers.tsx`): cambian desde cualquier pantalla.
 - **WhatsApp** (`lib/format.ts` → `toWhatsappNumber`): si el teléfono empieza con `+` (formato internacional que guarda la tienda desde 2026-10) se usa tal cual; si no, se asume argentino como siempre.
 
-## Modo práctica y recorrido guiado (2026-12-21, pedido del usuario)
-
-Para que quien usa el panel aprenda una función nueva sin tocar datos reales: las mismas pantallas, con productos y ventas de ejemplo.
-
-- `lib/practica/estado.ts` prende el modo **por pestaña** (`sessionStorage`); se entra y se sale **recargando** la página, para no mezclar datos en la caché de React Query. Vence solo a las 2 horas.
-- `request<T>` le pasa todo a `lib/practica/api.ts`, que imita las rutas que usa el recorrido. **Lo que no está imitado da error, nunca va al server**; solo pasan la sesión, los comentarios y las lecturas del menú y de pedidos nuevos (la alarma tiene que sonar igual). Si el recorrido usa una ruta nueva, agregarla ahí. El archivo se publica con el panel: nada de costos reales.
-- `components/practica/`: `pasosStock.tsx` (los pasos, qué resaltar y cuándo está hecho), `GuiaStock.tsx` (cartel, recuadro y comentarios), `AvisosPractica.tsx` (franja "MODO PRÁCTICA" y aviso "Nuevo: control de stock", que se guarda por navegador). Los pasos buscan elementos por texto o `aria-label`: si cambian en esas pantallas, actualizar el paso.
-- Se puede repetir desde Stock → **Practicar**. Los comentarios se leen en `/stock/comentarios` (botón en Stock cuando hay alguno).
-
 ## `lib/api.ts`
 
 - Un `interface X` por recurso + un objeto `x` con las funciones (`getAll`, `getById`, `create`, `update`, ...) usando el helper genérico `request<T>`.
 - Recursos que pueden crecer mucho devuelven `PaginatedResponse<T>` (`{data, meta: {total, page, limit, totalPages}}`), igual que `products.getAll`.
-- No modificar `request<T>` — ya maneja token, JSON vs FormData, errores y el modo práctica.
+- No modificar `request<T>` — ya maneja token, JSON vs FormData, y errores.
 
 ## Componentes UI reutilizables (`components/ui/`)
 

@@ -3,7 +3,6 @@
 import { Check, WhatsappLogo, X } from '@phosphor-icons/react';
 import { sales } from '@/lib/api';
 import { money, waLink } from '@/lib/format';
-import { enPractica } from '@/lib/practica/estado';
 
 interface Props {
   lastPaidSale: { id: string; total: string; telefonoSugerido: string; consumo?: boolean };
@@ -39,8 +38,6 @@ export default function VentaCobradaCard({
 
       {lastPaidSale.consumo ? (
         <p className="text-sm font-bold text-kr-muted">Se descontó del stock. Lo ves en Ventas del día.</p>
-      ) : enPractica() ? (
-        <p className="text-sm font-bold text-kr-muted">Venta de práctica: no hay ticket para enviar.</p>
       ) : !sendWaOpen ? (
         <button
           type="button"

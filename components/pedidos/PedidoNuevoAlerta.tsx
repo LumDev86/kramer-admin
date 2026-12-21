@@ -7,7 +7,6 @@ import { Bell } from '@phosphor-icons/react';
 import { pedidos, Pedido } from '@/lib/api';
 import { money, PAYMENT_LABEL } from '@/lib/format';
 import { buttonClasses } from '@/components/ui/Button';
-import { enPractica, salirDePractica } from '@/lib/practica/estado';
 
 // más rápido que el refetchInterval de la pantalla de Pedidos (15000) - el aviso sonoro tiene
 // que notarse apenas entra el pedido, no en cualquier momento dentro de una ventana de 15s
@@ -83,8 +82,6 @@ export default function PedidoNuevoAlerta() {
   const cerrar = () => setCola((prev) => prev.slice(1));
   const verPedido = () => {
     if (!pedidoActual) return;
-    // el pedido es real: si estaba practicando, primero se sale
-    if (enPractica()) return salirDePractica(`/pedidos/${pedidoActual.id}`);
     router.push(`/pedidos/${pedidoActual.id}`);
     cerrar();
   };
